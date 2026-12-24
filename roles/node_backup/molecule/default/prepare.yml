@@ -9,7 +9,6 @@
     - name: Prepare | Install required packages
       ansible.builtin.apt:
         name:
-          - gpg
           - cron
         update_cache: false
       changed_when: false

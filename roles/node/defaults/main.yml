@@ -12,26 +12,20 @@ node_user: polkadot
 node_data_root_path: ""
 
 ### Binary
-# You have to specify it in your playbook or inventory! Required.
-# URL to download the Substrate binary, for example: "https://github.com/paritytech/polkadot-sdk/releases/download/polkadot-VERSION/polkadot"
-node_binary: ""
-# Set it if Polkadot uses separate binaries: https://github.com/paritytech/polkadot/pull/7337
-node_prepare_worker_binary: ""
-node_execute_worker_binary: ""
+# polkadot-sdk release to install. For example "stable2612".
+polkadot_sdk_release: stable2612
+# Download URL of that release, without a trailing slash: the binaries and their signatures are downloaded from it.
+polkadot_sdk_release_url: https://github.com/paritytech/polkadot-sdk/releases/download/polkadot-{{ polkadot_sdk_release }}
+# Binary to install from the polkadot-sdk release: "polkadot" or "polkadot-parachain".
+node_binary_name: polkadot
 
-node_binary_download_private_token: "{{ gitlab_private_token | default(omit) }}"
 # ID of the GPG public key used for signing the Polkadot binaries.
-node_binary_release_key_id: 9D4B2B6EB8F97156D19669A9FF0812D491B96798
-# GPG signature URL. When left empty, binary verification will not be executed.
-node_binary_signature: ""
-# Set it if Polkadot uses separate binaries: https://github.com/paritytech/polkadot/pull/7337
-node_prepare_worker_binary_signature: ""
-node_execute_worker_binary_signature: ""
+# The signature (the release's .asc file) of every downloaded binary is checked against it.
+# Empty skips the check.
+node_binary_release_key_id: 90BD75EBBB8E95CB3DA6078F94A4029AB4B35DAE
 
 ### Node preferences
-# You can redefine any variables from playbooks directly
-# Values from the "_node_profiles" are used by default
-# Set memory limits
+# Memory limits of the service. The defaults depend on 'node_role': see '_node_profiles' in vars/main.yml.
 node_memory_high: "{{ _node_profiles[node_role].memory_high }}"
 node_memory_max: "{{ _node_profiles[node_role].memory_max }}"
 
@@ -78,15 +72,13 @@ node_prometheus_port: "9615"
 # bind prometheus port to 0.0.0.0
 node_prometheus_external_enable: true
 ## rpc (api)  port configurations
-node_rpc_port: "{{ '9933' if node_legacy_rpc_flags else node_rpc_ws_port }}"
-node_rpc_ws_port: "9944"
+node_rpc_port: "9944"
 node_ws_max_connections: "100"
 
 ### Node preferences
 node_paritydb_enable: false
 node_db_cache: ""
-# You can redefine any variables from playbooks directly
-# Values from the "_node_profiles" are used by default
+# The defaults depend on 'node_role': see '_node_profiles' in vars/main.yml.
 node_in_peers: "{{ _node_profiles[node_role].in_peers }}"
 node_out_peers: "{{ _node_profiles[node_role].out_peers }}"
 
@@ -128,7 +120,7 @@ node_chain_backup_url: ""
 ### Loging and telemetry
 node_telemetry_enable: true
 # If you set an empty value, it will use the default telemetry server
-node_telemetry_url: wss:/telemetry.polkadot.io/submit/ 1
+node_telemetry_url: wss://telemetry.polkadot.io/submit/ 1
 node_log_trace_enable: false
 node_log_trace_config:
   babe=trace,imonline=trace,slots=trace,sync=trace,consensus=trace,client=trace,forks=trace,txpool=debug,afg=trace,sub-authority-discovery=debug,sc_offchain=trace,runtime=trace,staking=trace,runtime::election-provider=trace
@@ -143,7 +135,7 @@ node_log_debug_config:
 ### Main preferences
 # It's used for telemetry
 node_parachain_public_name: "{{ inventory_hostname }}"
-# It's role of node. It can be: "collator", "validator", "full", "rpc".
+# Role of the parachain node: "collator", "full" or "rpc". Empty when not running a parachain node.
 node_parachain_role: ""
 # Chain name.
 node_parachain_chain: ""
@@ -176,15 +168,12 @@ node_parachain_prometheus_port: "9625"
 # bind prometheus port to 0.0.0.0
 node_parachain_prometheus_external_enable: true
 ## rpc (api) port configurations
-node_parachain_rpc_port: "{{ '9943' if node_legacy_rpc_flags else node_parachain_rpc_ws_port }}"
-node_parachain_rpc_ws_port: "9954"
+node_parachain_rpc_port: "9954"
 node_parachain_ws_max_connections: "100"
 
 ### Node preferences
 node_parachain_paritydb_enable: false
 node_parachain_db_cache: ""
-# You can redefine any variables from playbooks directly
-# Values from the "_node_profiles" are used by default
 node_parachain_in_peers: "25"
 node_parachain_out_peers: "25"
 
@@ -231,7 +220,6 @@ node_parachain_log_trace_config:
 # These options are used for the development process and do not need to be changed for production use.
 
 ### Role flow
-# Group of variables to manage the flow of the role
 node_binary_deployment: true
 node_chain_deployment: true
 node_systemd_deployment: true
@@ -252,22 +240,6 @@ node_prometheus_file_exporter_event: node_role
 
 # custom labels to be added to journald logs. e.g. "chain=kusama team=kusama-statemint"
 node_syslog_labels: ""
-
-
-#####################################################################################
-# Deprecated variables
-#####################################################################################
-# These variables needed only for very old version on binary.
-
-# Substrate changed the default rpc flags: https://github.com/paritytech/substrate/pull/13384
-# Port `9933` was replaced by combined port `9944`
-# If your node is still using the old binary with old RPC flags, please set this to true
-node_legacy_rpc_flags: false
-
-# It's workaround to avoid the issue
-# https://github.com/paritytech/cumulus/issues/556
-# version Collator v0.5.3 and upper has fix, for previous version set to false
-node_parachain_has_name_fix: true
 
 #####################################################################################
 # Memory profiler

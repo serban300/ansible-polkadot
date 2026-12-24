@@ -46,7 +46,7 @@
     mode: "0644"
   notify: restart service {{ node_handler_id }}
   ignore_errors: "{{ _node_create_directories_register.changed }}"
-  when: node_parachain_role != '' and node_parachain_chainspec != '' and not node_parachain_chainspec.startswith('http')
+  when: node_binary_name == 'polkadot-parachain' and node_parachain_chainspec != '' and not node_parachain_chainspec.startswith('http')
 
 - name: Chain | Download {{ node_app_name }} parachain chainspec file
   ansible.builtin.get_url:
@@ -58,7 +58,7 @@
     force: true
   notify: restart service {{ node_handler_id }}
   when:
-    - node_parachain_role != ''
+    - node_binary_name == 'polkadot-parachain'
     - node_parachain_chainspec != ''
     - node_parachain_chainspec.startswith('http')
     - not ansible_check_mode # (Bug ansible/ansible#65687)
@@ -83,7 +83,7 @@
     mode: "0644"
   notify: restart service {{ node_handler_id }}
   ignore_errors: "{{ _node_create_directories_register.changed }}"
-  when: node_parachain_role != '' and node_parachain_wasm_runtime != ''
+  when: node_binary_name == 'polkadot-parachain' and node_parachain_wasm_runtime != ''
 
 - name: Chain | Find unmanaged {{ node_app_name }} wasm runtime file
   ansible.builtin.find:
@@ -119,4 +119,4 @@
     mode: "0600"
   notify: restart service {{ node_handler_id }}
   ignore_errors: "{{ _node_create_directories_register.changed }}"
-  when: node_parachain_role != '' and node_parachain_p2p_private_key != ''
+  when: node_binary_name == 'polkadot-parachain' and node_parachain_p2p_private_key != ''
