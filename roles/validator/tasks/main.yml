@@ -1,0 +1,42 @@
+---
+# The inventory's node_mode, merged with its layers as the node role merges them (see its defaults/main.yml).
+- name: Validator | Check the network key
+  ansible.builtin.fail:
+    msg: >-
+      The validator's network key can't be empty! Validators refuse to start without a fixed one. Set it as the
+      'p2p_private_key' relay chain setting of node_mode, e.g. node_mode: {relay_chain: {p2p_private_key: ...}}.
+      Generate it with 'polkadot key generate-node-key', ideally encrypted with Ansible Vault.
+  when: >-
+    (query('vars', *(query('varnames', '^node_mode(__.+)?$') | sort)) | combine(recursive=True)).relay_chain.p2p_private_key
+    | default('') == ''
+
+# The validator of the metanode setup guide (https://github.com/paritytech/metanode-docs/blob/main/operators/setup.md),
+# "1. Run a validator" and "CPU and memory". Every other 'node' setting keeps its default, or the inventory's value.
+- name: Validator | Deploy the validator
+  ansible.builtin.include_role:
+    name: node
+  vars:
+    node_app_name: polkadot-validator
+    node_data_root_path: /var/lib/polkadot-validator
+    # The validator's settings, as the last node_mode layer: they win over the inventory's node_mode and layers.
+    node_mode__9_validator:
+      relay_chain:
+        role: validator
+        chain: polkadot
+        custom_options:
+          - --sync=warp
+        # Safe methods for your collators and monitoring, unsafe ones for key rotation. Both on localhost only:
+        # never expose or proxy the unsafe one.
+        rpc_endpoints:
+          - listen-addr=127.0.0.1:9944,methods=safe,max-connections=500
+          - listen-addr=127.0.0.1:9945,methods=unsafe,cors=http://localhost:9945
+        rpc_port: 9944
+        prometheus_external_enable: false
+    # A validator needs 32 GB at least: no cap.
+    node_memory_high: infinity
+    node_memory_max: infinity
+    # The validator wins when it shares the machine with collators.
+    node_cpu_weight: "1000"
+    node_memory_low: 32G
+    node_oom_score_adjust: "-900"
+    node_managed_oom_preference: avoid

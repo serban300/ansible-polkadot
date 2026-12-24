@@ -1,0 +1,20 @@
+galaxy_info:
+  author: Devops Team <devops-team@parity.io>
+  description: Polkadot validator of a metanode, as in the metanode setup guide
+  company: paritytech
+  license: GPL-2.0-or-later
+
+  min_ansible_version: "2.10"
+
+  platforms:
+    - name: Debian
+      versions:
+      - all
+
+  galaxy_tags:
+    - parity
+    - polkadot
+    - validator
+    - metanode
+
+dependencies: []

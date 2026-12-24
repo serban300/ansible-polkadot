@@ -1,0 +1,26 @@
+---
+dependency:
+  name: galaxy
+driver:
+  name: ${DRIVER:-docker}
+platforms:
+  - name: molecule-instance-validator
+    # DOCKER
+    image: paritytech/debian12:latest
+    command: ${MOLECULE_DOCKER_COMMAND:-""}
+    # need this for systemctl to work in Docker
+    privileged: true
+    # to pull image  from docker hub uncomment this
+    pre_build_image: true
+
+provisioner:
+  name: ansible
+  options:
+    D: true
+  config_options:
+    defaults:
+      callbacks_enabled: timer
+verifier:
+  name: ansible
+  options:
+    D: true

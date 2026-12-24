@@ -1,0 +1,27 @@
+name: check PR (validator)
+
+on:
+  pull_request:
+    paths:
+      - roles/validator/**
+      - roles/node/**
+      - .github/**
+  push:
+    paths:
+      - roles/validator/**
+      - roles/node/**
+      - .github/**
+    branches:
+      - '!main'
+      - '**'
+
+jobs:
+  run-molecule-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        molecule-driver: [docker]
+    uses: ./.github/workflows/reusable-molecule.yml
+    with:
+      role-name: validator
+      molecule-driver: ${{ matrix.molecule-driver }}

@@ -3,12 +3,26 @@ Description={{ node_app_name }} Systemd Service
 
 [Service]
 Restart=always
-RestartSec=90
+# Wait before restarting after a crash: a validator's GRANDPA votes may not have been persisted,
+# and restarting at once risks equivocating.
+RestartSec=120
 EnvironmentFile=/etc/default/polkadot-{{ node_app_name }}
 User={{ node_user }}
 Group={{ node_user }}
 MemoryHigh={{ node_memory_high }}
 MemoryMax={{ node_memory_max }}
+{% if node_cpu_weight != '' %}
+CPUWeight={{ node_cpu_weight }}
+{% endif %}
+{% if node_memory_low != '' %}
+MemoryLow={{ node_memory_low }}
+{% endif %}
+{% if node_oom_score_adjust != '' %}
+OOMScoreAdjust={{ node_oom_score_adjust }}
+{% endif %}
+{% if node_managed_oom_preference != '' %}
+ManagedOOMPreference={{ node_managed_oom_preference }}
+{% endif %}
 ExecStart={{ _node_binary_path }}/{{ _node_main_binary_file_name }} \
     $COMMON {% if _node_mode.parachain is defined %}$PC_ARGS -- {% endif %}$RC_ARGS
 

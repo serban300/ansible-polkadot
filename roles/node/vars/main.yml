@@ -143,6 +143,12 @@ _node_relay_chain_defaults:
   ## rpc (api) port configurations
   rpc_port: "9944"
   ws_max_connections: "100"
+  # RPC servers of the relay chain node, each passed as an '--experimental-rpc-endpoint' flag. When set, they replace
+  # '--rpc-port' and '--rpc-max-connections'; 'rpc_port' must then be one of their ports (the health check uses it).
+  # For example:
+  #   - listen-addr=127.0.0.1:9944,methods=safe,max-connections=500
+  #   - listen-addr=127.0.0.1:9945,methods=unsafe,cors=http://localhost:9945
+  rpc_endpoints: []
 
   ### Node preferences
   paritydb_enable: false

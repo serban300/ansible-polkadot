@@ -26,6 +26,16 @@ node_binary_release_key_id: 90BD75EBBB8E95CB3DA6078F94A4029AB4B35DAE
 # relay chain node otherwise: see '_node_service_role' and '_node_profiles' in vars/main.yml.
 node_memory_high: "{{ _node_profiles[_node_service_role].memory_high }}"
 node_memory_max: "{{ _node_profiles[_node_service_role].memory_max }}"
+# Optional systemd settings of the service; empty leaves systemd's default. Useful when several nodes share a
+# machine and one of them (e.g. a validator) must win: see systemd.resource-control(5) and systemd.exec(5).
+# CPU and IO share while CPUs are busy (systemd's default is 100), e.g. "1000".
+node_cpu_weight: ""
+# Memory the kernel reclaims from this service last under memory pressure, e.g. "32G".
+node_memory_low: ""
+# Lower values make the kernel's OOM killer pick this service later, e.g. "-900".
+node_oom_score_adjust: ""
+# How systemd-oomd treats this service, e.g. "avoid".
+node_managed_oom_preference: ""
 
 # Enable detailed log output. Includes displaying the log target, log level, and thread name.
 node_enable_detailed_log_output: true

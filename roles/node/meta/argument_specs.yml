@@ -49,6 +49,10 @@ argument_specs:
               prometheus_external_enable: {description: "Expose the metrics on all interfaces.", type: bool}
               rpc_port: {description: "RPC port.", type: int}
               ws_max_connections: {description: "Maximum number of RPC connections.", type: int}
+              rpc_endpoints:
+                description: RPC servers, as '--experimental-rpc-endpoint' values. They replace the rpc_port server; rpc_port must be one of their ports.
+                type: list
+                elements: str
               paritydb_enable: {description: "Use ParityDB instead of RocksDB.", type: bool}
               db_cache: {description: "Database cache size in MiB. Not set: the binary's default.", type: int}
               in_peers: {description: "Maximum inbound peers. Defaults to 25.", type: int}

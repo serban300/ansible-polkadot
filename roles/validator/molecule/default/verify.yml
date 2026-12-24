@@ -1,0 +1,55 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Collect service facts
+      ansible.builtin.service_facts:
+
+    - name: Check service
+      ansible.builtin.assert:
+        that: ansible_facts.services['polkadot-validator.service'].state == 'running'
+
+    - name: Get system_health from the safe RPC endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9944
+        method: POST
+        body: { id: 1, jsonrpc: "2.0", method: system_health, params: [] }
+        body_format: json
+        use_proxy: false
+      until: _safe_health.status is defined and _safe_health.status == 200
+      retries: 3
+      delay: 10
+      register: _safe_health
+
+    - name: Get rpc_methods from the safe RPC endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9944
+        method: POST
+        body: { id: 1, jsonrpc: "2.0", method: rpc_methods, params: [] }
+        body_format: json
+        use_proxy: false
+      register: _safe_methods
+
+    - name: Get rpc_methods from the unsafe RPC endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9945
+        method: POST
+        body: { id: 1, jsonrpc: "2.0", method: rpc_methods, params: [] }
+        body_format: json
+        use_proxy: false
+      register: _unsafe_methods
+
+    - name: Check that only the unsafe endpoint offers key rotation
+      ansible.builtin.assert:
+        that:
+          - "'author_rotateKeysWithOwner' not in _safe_methods.json.result.methods"
+          - "'author_rotateKeysWithOwner' in _unsafe_methods.json.result.methods"
+
+    - name: Check that WebRTC is on
+      ansible.builtin.command: journalctl -u polkadot-validator --no-pager
+      register: _journal
+      until: "'WebRTC certhash' in _journal.stdout"
+      retries: 6
+      delay: 10
+      changed_when: false

@@ -37,6 +37,7 @@ ansible-galaxy collection install -f -r requirements.yml
 * node_backup - [README](./roles/node_backup/README.md)
 * secure_apt - [README](./roles/secure_apt/README.md)
 * state_exporter - [README](./roles/state_exporter/README.md)
+* validator - [README](./roles/validator/README.md)
 * ws_health_exporter - [README](./roles/ws_health_exporter/README.md)
 * nginx - [README](./roles/nginx/README.md)
 * nginx_exporter - [README](./roles/nginx_exporter/README.md)

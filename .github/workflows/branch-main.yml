@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        role-names: [node, ws_health_exporter, nginx, node_backup ]
+        role-names: [node, validator, ws_health_exporter, nginx, node_backup ]
         molecule-drivers: [docker]
         # We test the minimum supported version (ansible 12 = ansible-core 2.19, see meta/runtime.yml) and the latest one
         # that runs on the Python of reusable-molecule.yml (ansible 15 needs Python 3.13)

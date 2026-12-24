@@ -1,0 +1,11 @@
+---
+## Molecule
+ansible_user: root
+
+## Node
+node_enable_public_ip_detection: false
+node_mode:
+  relay_chain:
+    # This network key is only for molecule tests
+    p2p_private_key: a02219ec4bfc922eef85ee8927a3e770844491a7081301d7bccfabf37707e8bd
+    chain_backup_restoring_type: none
