@@ -1,4 +1,20 @@
 ---
+# The role only runs on Debian-based systems (apt, systemd), on the architectures polkadot-sdk releases binaries for.
+# Tagged 'always': it runs first, whatever tags are chosen, before anything changes on the host.
+- name: node | Gather the facts the platform check needs
+  ansible.builtin.setup:
+    gather_subset: [min]
+  when: ansible_facts.os_family is not defined or ansible_facts.architecture is not defined
+  tags: [always]
+
+- name: node | Check the platform
+  ansible.builtin.fail:
+    msg: >-
+      The node role only runs on Debian-based systems on x86-64 or ARM64, not on {{ ansible_facts.distribution }}
+      ({{ ansible_facts.os_family }}) on {{ ansible_facts.architecture }}.
+  when: ansible_facts.os_family != 'Debian' or ansible_facts.architecture not in _node_binary_arch_suffixes
+  tags: [always]
+
 - name: node | Tests
   ansible.builtin.include_tasks:
     file: 100-tests.yml
@@ -106,7 +122,6 @@
     apply:
       tags: [node, node-restore-chain]
   loop: "{{ _node_restore_list }}"
-  when: _node_restore_relaychain or _node_restore_parachain
   tags: [node, node-restore-chain]
 
 - name: node | Systemd

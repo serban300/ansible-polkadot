@@ -6,9 +6,3 @@
     - name: Install Python
       ansible.builtin.raw: apt -y update && apt install -y python3
       changed_when: false
-    - name: Install required packages
-      ansible.builtin.apt:
-        name:
-          - gpg
-        update_cache: false
-      changed_when: false

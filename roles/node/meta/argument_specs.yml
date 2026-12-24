@@ -1,0 +1,50 @@
+---
+# Ansible checks these options when the role starts, whatever tags are used.
+# Defaults live in defaults/main.yml.
+argument_specs:
+  main:
+    short_description: Deploy a Substrate/Polkadot node
+    options:
+      node_binary_name:
+        description: Binary to install from the 'polkadot_sdk_release_url' release.
+        type: str
+        choices:
+          - polkadot
+          - polkadot-parachain
+      node_binary_release_key_id:
+        description:
+          - ID of the GPG public key that signs the polkadot-sdk release binaries; every downloaded binary's signature is
+            checked against it.
+          - Omitted, it is the current release key from defaults/main.yml. An empty string skips the check.
+        type: str
+        required: false
+      node_role:
+        description: Role of the relay chain node.
+        type: str
+        choices:
+          - validator
+          - boot
+          - rpc
+          - full
+      node_parachain_role:
+        description: Role of the parachain node. Empty when not runnig a parachain node.
+        type: str
+        choices:
+          - ""
+          - collator
+          - full
+          - rpc
+      node_chain_backup_restoring_type:
+        description: How the relay chain database backup is restored. "none" skips the restore.
+        type: str
+        choices:
+          - http
+          - tar
+          - none
+      node_parachain_chain_backup_restoring_type:
+        description: How the parachain database backup is restored. "none" skips the restore.
+        type: str
+        choices:
+          - http
+          - tar
+          - none

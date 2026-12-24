@@ -4,12 +4,23 @@
 # Common
 #####################################################################################
 
-# https://semver.org/
-_node_semver_regex: ^.*((?:0|(?:[1-9]\d*))\.(?:0|(?:[1-9]\d*))\.(?:0|(?:[1-9]\d*))(?:-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?).*$
-_node_binary_version_from_url: "{{ (node_binary | regex_search(_node_semver_regex, '\\1'))[0] }}"
+# x86-64 binaries have no suffix; ARM binaries exist from stable2612 on.
+_node_binary_arch_suffixes:
+  x86_64: ""
+  aarch64: -aarch64-unknown-linux-gnu
+_node_binary_arch_suffix: "{{ _node_binary_arch_suffixes[ansible_facts.architecture] }}"
+# URL of a file of the release at 'polkadot_sdk_release_url'; its signature is at the same URL plus ".asc".
+_node_release_file_url: "{{ polkadot_sdk_release_url }}/%s{{ _node_binary_arch_suffix }}"
 
-# Name of the binary or absolute path to it
-_node_binary_gpg_binary: gpg
+# Files that make up each binary of the release, and the name each one is installed as.
+# Keep the keys in sync with the 'node_binary_name' choices in meta/argument_specs.yml.
+_node_release_files:
+  polkadot:
+    - { name: polkadot, dst: "{{ _node_main_binary_file_name }}" }
+    - { name: polkadot-prepare-worker, dst: polkadot-prepare-worker }
+    - { name: polkadot-execute-worker, dst: polkadot-execute-worker }
+  polkadot-parachain:
+    - { name: polkadot-parachain, dst: "{{ _node_main_binary_file_name }}" }
 
 _node_data_root_path: "{% if node_data_root_path != '' -%} {{ node_data_root_path }} {%- else -%} {{ _node_user_home_path }}/.local/share/polkadot {%- endif %}"
 _node_memory_profiler_log_path: "{% if node_memory_profiler_log_path != '' -%} {{ node_memory_profiler_log_path }} {%- else -%} {{ _node_user_home_path }}/logs {%-
@@ -21,7 +32,25 @@ _node_wasm_runtime_base_path: "{{ _node_user_home_path }}/wasm_runtime/{{ node_a
 _node_temp_dir_suffix: polkadot_temp_dir
 _node_unit_file: /etc/systemd/system/{{ node_app_name }}.service
 
-_node_chain_backup_http_rclone_deb: https://downloads.rclone.org/v1.63.1/rclone-v1.63.1-linux-amd64.deb
+# Official rclone package for the host's architecture. Debian's own package is too old: the restore needs --inplace (v1.63+).
+_node_chain_backup_http_rclone_deb_archs:
+  x86_64: amd64
+  aarch64: arm64
+_node_chain_backup_http_rclone_deb: "https://downloads.rclone.org/v1.63.1/rclone-v1.63.1-linux-{{ _node_chain_backup_http_rclone_deb_archs[ansible_facts.architecture]
+  }}.deb"
+
+# The chains whose backup is restored. Each branch only names the chains it returns: a chain's backup data can only be
+# filled in when its backup is restored (its path needs the chain ID that tasks/700-get-chainid.yml sets).
+_node_restore_list: >-
+  {%- if _node_restore_relaychain and _node_restore_parachain -%}
+  {{ [_node_chain_backup_data, _node_parachain_chain_backup_data] }}
+  {%- elif _node_restore_relaychain -%}
+  {{ [_node_chain_backup_data] }}
+  {%- elif _node_restore_parachain -%}
+  {{ [_node_parachain_chain_backup_data] }}
+  {%- else -%}
+  {{ [] }}
+  {%- endif -%}
 
 _node_profiles:
   validator:
@@ -45,20 +74,16 @@ _node_profiles:
     memory_high: 5400M
     memory_max: 5500M
 
-_node_restore_list: " {%- if _node_restore_relaychain and not _node_restore_parachain -%} {{ [_node_chain_backup_data] }} {%- elif not _node_restore_relaychain and
-  _node_restore_parachain -%} {{ [_node_parachain_chain_backup_data] }} {%- elif _node_restore_relaychain and _node_restore_parachain -%} {{ [_node_chain_backup_data,
-  _node_parachain_chain_backup_data] }} {%- else -%} {{ [] }} {%- endif %}"
-
 #####################################################################################
 # Relaychain
 #####################################################################################
 
-_node_data_chain_path: "{{ _node_data_root_path }}{% if node_parachain_role != '' %}/polkadot{% endif %}/chains/{{ _node_chain_id }}"
+_node_data_chain_path: "{{ _node_data_root_path }}{% if node_binary_name == 'polkadot-parachain' %}/polkadot{% endif %}/chains/{{ _node_chain_id }}"
 _node_p2p_key_file: "{{ _node_user_home_path }}/keys/{{ node_app_name }}_relaychain_p2p_key"
 _node_chainspec_file: "{{ _node_user_home_path }}/chainspecs/{{ node_app_name }}_relaychain_chainspec.json"
 
-_node_restore_relaychain: "{{ (node_chain_backup_restoring_type == 'http' and ( node_chain_backup_http_base_url != '' or node_chain_backup_http_url != '')) or (node_chain_backup_restoring_type
-  == 'tar' and node_chain_backup_url != '') }}"
+# tasks/100-tests.yml makes sure the chosen restoring type has its URL.
+_node_restore_relaychain: "{{ node_chain_backup_restoring_type != 'none' }}"
 _node_chain_backup_data:
   part: relaychain
   restoring_type: "{{ node_chain_backup_restoring_type }}"
@@ -77,8 +102,8 @@ _node_parachain_data_chain_path: "{{ _node_data_root_path }}/chains/{{ _node_par
 _node_parachain_p2p_key_file: "{{ _node_user_home_path }}/keys/{{ node_app_name }}_parachain_p2p_key"
 _node_parachain_chainspec_file: "{{ _node_user_home_path }}/chainspecs/{{ node_app_name }}_parachain_chainspec.json"
 
-_node_restore_parachain: "{{ node_parachain_role != '' and ((node_parachain_chain_backup_restoring_type == 'http' and (node_parachain_chain_backup_http_base_url !=
-  '' or node_parachain_chain_backup_http_url != '' )) or (node_parachain_chain_backup_restoring_type == 'tar' and node_parachain_chain_backup_url != '')) }}"
+# tasks/100-tests.yml makes sure the chosen restoring type has its URL.
+_node_restore_parachain: "{{ node_binary_name == 'polkadot-parachain' and node_parachain_chain_backup_restoring_type != 'none' }}"
 _node_parachain_chain_backup_data:
   part: parachain
   restoring_type: "{{ node_parachain_chain_backup_restoring_type }}"

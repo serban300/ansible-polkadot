@@ -3,12 +3,9 @@
 ansible_user: root
 
 # Common
-node_binary_version: v0.9.430
-node_legacy_rpc_flags: false
 node_rpc_port: 9944
 node_parachain_rpc_port: 9954
-node_binary: https://github.com/paritytech/cumulus/releases/download/{{ node_binary_version }}/polkadot-parachain
-node_binary_signature: https://github.com/paritytech/cumulus/releases/download/{{ node_binary_version }}/polkadot-parachain.asc
+node_binary_name: polkadot-parachain
 node_app_name: shell
 node_prometheus_file_exporter_path: /tmp/substrate.prom
 node_enable_public_ip_detection: false
@@ -19,6 +16,8 @@ node_chainspec: https://paritytech.github.io/chainspecs/paseo/relaychain/chainsp
 node_chain_backup_restoring_type: none
 
 # Parachain
-node_parachain_chain: shell
+node_parachain_chain: asset-hub-westend-local
+# Collators need a fixed network key. This one is only for molecule tests.
+node_parachain_p2p_private_key: a083ff93bff238b1a2f02d0d1d8a033ce598b7db2493e8ad3af1e11ecec36074
 node_parachain_chain_backup_restoring_type: none
 node_parachain_role: collator
