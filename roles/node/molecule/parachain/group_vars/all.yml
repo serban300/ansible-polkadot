@@ -3,21 +3,24 @@
 ansible_user: root
 
 # Common
-node_rpc_port: 9944
-node_parachain_rpc_port: 9954
-node_binary_name: polkadot-parachain
+# RPC ports of the nodes, set in node_mode and read in verify.yml.
+molecule_rpc_port: 9944
+molecule_parachain_rpc_port: 9954
 node_app_name: shell
 node_prometheus_file_exporter_path: /tmp/substrate.prom
 node_enable_public_ip_detection: false
 
-# Relaychain
-node_chain: paseo
-node_chainspec: https://paritytech.github.io/chainspecs/paseo/relaychain/chainspec.json
-node_chain_backup_restoring_type: none
-
-# Parachain
-node_parachain_chain: asset-hub-westend-local
-# Collators need a fixed network key. This one is only for molecule tests.
-node_parachain_p2p_private_key: a083ff93bff238b1a2f02d0d1d8a033ce598b7db2493e8ad3af1e11ecec36074
-node_parachain_chain_backup_restoring_type: none
-node_parachain_role: collator
+node_mode:
+  parachain_embedded_relay_chain:
+    relay_chain:
+      chain: paseo
+      chainspec: https://paritytech.github.io/chainspecs/paseo/relaychain/chainspec.json
+      rpc_port: "{{ molecule_rpc_port }}"
+      chain_backup_restoring_type: none
+    parachain:
+      role: collator
+      chain: asset-hub-westend-local
+      rpc_port: "{{ molecule_parachain_rpc_port }}"
+      # Collators need a fixed network key. This one is only for molecule tests.
+      p2p_private_key: a083ff93bff238b1a2f02d0d1d8a033ce598b7db2493e8ad3af1e11ecec36074
+      chain_backup_restoring_type: none

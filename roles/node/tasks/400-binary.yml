@@ -1,7 +1,7 @@
 ---
 - name: Binary | Set variables
   ansible.builtin.set_fact:
-    _node_binaries: "{{ _node_release_files[node_binary_name] }}"
+    _node_binaries: "{{ _node_release_files[_node_mode.binary] }}"
     _node_temp_binary_path: "{{ _node_temp_dir.path }}/bin"
 
 - name: Binary | Check current binary path exists

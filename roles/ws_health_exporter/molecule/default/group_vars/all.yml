@@ -3,13 +3,15 @@
 ansible_user: root
 
 ## node
-node_role: "validator"
 node_user: polkadot
-node_chain: westend-local
-node_chain_backup_chain_path: "westend_local_testnet"
-node_chain_backup_restoring_type: none
-node_parachain_chain_backup_restoring_type: none
-node_p2p_bind_addr: "127.0.0.1"
+# Settings shared by the nodes; prepare.yml adds each node's own as the node_mode__1_node layer.
+node_mode:
+  relay_chain:
+    role: validator
+    chain: westend-local
+    chain_backup_chain_path: "westend_local_testnet"
+    chain_backup_restoring_type: none
+    p2p_bind_addr: "127.0.0.1"
 node_ansible_annotation_path: /tmp/substrate.prom
 
 ## ws_health_exporter

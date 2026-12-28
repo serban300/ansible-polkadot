@@ -10,7 +10,7 @@ Group={{ node_user }}
 MemoryHigh={{ node_memory_high }}
 MemoryMax={{ node_memory_max }}
 ExecStart={{ _node_binary_path }}/{{ _node_main_binary_file_name }} \
-    $COMMON {% if node_binary_name == 'polkadot-parachain' %}$PC_ARGS -- {% endif %}$RC_ARGS
+    $COMMON {% if _node_mode.parachain is defined %}$PC_ARGS -- {% endif %}$RC_ARGS
 
 {% if node_syslog_labels != '' %}
 SyslogIdentifier={{ node_syslog_labels }}

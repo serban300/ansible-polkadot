@@ -3,13 +3,15 @@
 ansible_user: root
 
 ## node
-node_role: "validator"
 node_user: polkadot
-node_chain: westend-local
-node_chain_backup_chain_path: "westend_local_testnet"
-node_chain_backup_restoring_type: none
-node_parachain_chain_backup_restoring_type: none
-node_p2p_bind_addr: "127.0.0.1"
+# Settings shared by the nodes; prepare.yml adds each node's own as the node_mode__1_node layer.
+node_mode:
+  relay_chain:
+    role: validator
+    chain: westend-local
+    chain_backup_chain_path: "westend_local_testnet"
+    chain_backup_restoring_type: none
+    p2p_bind_addr: "127.0.0.1"
 node_ansible_annotation_path: /tmp/substrate.prom
 
 
@@ -21,12 +23,12 @@ node_backup_r2_secret_access_key: cba
 node_backup_r2_api_url: https://a.b
 node_backup_targets:
   - service_name: alice-rocksdb-prune
-    local_path: /opt/alice-rocksdb-prune/chains/{{ node_chain_backup_chain_path }}/db
+    local_path: /opt/alice-rocksdb-prune/chains/{{ node_mode.relay_chain.chain_backup_chain_path }}/db
     rpc_port: 9933
     bucket_name: "{{ _gcp_bucket }}"
     type: gcp-rclone
   - service_name: bob-paritydb-prune
-    local_path: /opt/bob-paritydb-prune/chains/{{ node_chain_backup_chain_path }}/paritydb
+    local_path: /opt/bob-paritydb-prune/chains/{{ node_mode.relay_chain.chain_backup_chain_path }}/paritydb
     rpc_port: 9934
     bucket_name: "{{ _gcp_bucket }}"
     type: r2-rclone

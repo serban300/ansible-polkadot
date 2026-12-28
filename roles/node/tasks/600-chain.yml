@@ -14,18 +14,18 @@
 
 - name: Chain | Copy {{ node_app_name }} chainspec files
   ansible.builtin.template:
-    src: "{{ node_chainspec }}"
+    src: "{{ _node_relay_chain.chainspec }}"
     owner: "{{ node_user }}"
     group: "{{ node_user }}"
     dest: "{{ _node_chainspec_file }}"
     mode: "0644"
   notify: restart service {{ node_handler_id }}
   ignore_errors: "{{ _node_create_directories_register.changed }}"
-  when: node_chainspec != '' and not node_chainspec.startswith('http')
+  when: _node_relay_chain.chainspec != '' and not _node_relay_chain.chainspec.startswith('http')
 
 - name: Chain | Download {{ node_app_name }} chainspec files
   ansible.builtin.get_url:
-    url: "{{ node_chainspec }}"
+    url: "{{ _node_relay_chain.chainspec }}"
     owner: "{{ node_user }}"
     group: "{{ node_user }}"
     dest: "{{ _node_chainspec_file }}"
@@ -33,24 +33,24 @@
     force: true
   notify: restart service {{ node_handler_id }}
   when:
-    - node_chainspec != ''
-    - node_chainspec.startswith('http')
+    - _node_relay_chain.chainspec != ''
+    - _node_relay_chain.chainspec.startswith('http')
     - not ansible_check_mode # (Bug ansible/ansible#65687)
 
 - name: Chain | Copy {{ node_app_name }} parachain chainspec file
   ansible.builtin.template:
-    src: "{{ node_parachain_chainspec }}"
+    src: "{{ _node_parachain.chainspec }}"
     owner: "{{ node_user }}"
     group: "{{ node_user }}"
     dest: "{{ _node_parachain_chainspec_file }}"
     mode: "0644"
   notify: restart service {{ node_handler_id }}
   ignore_errors: "{{ _node_create_directories_register.changed }}"
-  when: node_binary_name == 'polkadot-parachain' and node_parachain_chainspec != '' and not node_parachain_chainspec.startswith('http')
+  when: _node_mode.parachain is defined and _node_parachain.chainspec != '' and not _node_parachain.chainspec.startswith('http')
 
 - name: Chain | Download {{ node_app_name }} parachain chainspec file
   ansible.builtin.get_url:
-    url: "{{ node_parachain_chainspec }}"
+    url: "{{ _node_parachain.chainspec }}"
     owner: "{{ node_user }}"
     group: "{{ node_user }}"
     dest: "{{ _node_parachain_chainspec_file }}"
@@ -58,32 +58,32 @@
     force: true
   notify: restart service {{ node_handler_id }}
   when:
-    - node_binary_name == 'polkadot-parachain'
-    - node_parachain_chainspec != ''
-    - node_parachain_chainspec.startswith('http')
+    - _node_mode.parachain is defined
+    - _node_parachain.chainspec != ''
+    - _node_parachain.chainspec.startswith('http')
     - not ansible_check_mode # (Bug ansible/ansible#65687)
 
 - name: Chain | Download {{ node_app_name }} wasm runtime file
   ansible.builtin.get_url:
-    url: "{{ node_wasm_runtime }}"
+    url: "{{ _node_relay_chain.wasm_runtime }}"
     owner: "{{ node_user }}"
     group: "{{ node_user }}"
     dest: "{{ _node_wasm_runtime_base_path }}/relaychain.wasm"
     mode: "0644"
   notify: restart service {{ node_handler_id }}
   ignore_errors: "{{ _node_create_directories_register.changed }}"
-  when: node_wasm_runtime != ''
+  when: _node_relay_chain.wasm_runtime != ''
 
 - name: Chain | Download {{ node_app_name }} parachain wasm runtime file
   ansible.builtin.get_url:
-    url: "{{ node_parachain_wasm_runtime }}"
+    url: "{{ _node_parachain.wasm_runtime }}"
     owner: "{{ node_user }}"
     group: "{{ node_user }}"
     dest: "{{ _node_wasm_runtime_base_path }}/parachain.wasm"
     mode: "0644"
   notify: restart service {{ node_handler_id }}
   ignore_errors: "{{ _node_create_directories_register.changed }}"
-  when: node_binary_name == 'polkadot-parachain' and node_parachain_wasm_runtime != ''
+  when: _node_mode.parachain is defined and _node_parachain.wasm_runtime != ''
 
 - name: Chain | Find unmanaged {{ node_app_name }} wasm runtime file
   ansible.builtin.find:
@@ -101,22 +101,22 @@
 
 - name: Chain | Copy {{ node_app_name }} p2p key file
   ansible.builtin.copy:
-    content: "{{ node_p2p_private_key }}"
+    content: "{{ _node_relay_chain.p2p_private_key }}"
     owner: "{{ node_user }}"
     group: "{{ node_user }}"
     dest: "{{ _node_p2p_key_file }}"
     mode: "0600"
   notify: restart service {{ node_handler_id }}
   ignore_errors: "{{ _node_create_directories_register.changed }}"
-  when: node_p2p_private_key != ''
+  when: _node_relay_chain.p2p_private_key != ''
 
 - name: Chain | Copy {{ node_app_name }} parachain p2p key file
   ansible.builtin.copy:
-    content: "{{ node_parachain_p2p_private_key }}"
+    content: "{{ _node_parachain.p2p_private_key }}"
     owner: "{{ node_user }}"
     group: "{{ node_user }}"
     dest: "{{ _node_parachain_p2p_key_file }}"
     mode: "0600"
   notify: restart service {{ node_handler_id }}
   ignore_errors: "{{ _node_create_directories_register.changed }}"
-  when: node_binary_name == 'polkadot-parachain' and node_parachain_p2p_private_key != ''
+  when: _node_mode.parachain is defined and _node_parachain.p2p_private_key != ''

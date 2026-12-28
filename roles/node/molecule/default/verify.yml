@@ -16,7 +16,7 @@
 
     - name: Get system_health
       ansible.builtin.uri:
-        url: http://127.0.0.1:{{ node_rpc_port }}
+        url: http://127.0.0.1:{{ molecule_rpc_port }}
         method: POST
         body: { id: 1, jsonrpc: "2.0", method: system_health, params: [] }
         body_format: json
@@ -69,7 +69,7 @@
 
     - name: Get system_health
       ansible.builtin.uri:
-        url: http://127.0.0.1:{{ node_rpc_port }}
+        url: http://127.0.0.1:{{ molecule_rpc_port }}
         method: POST
         body: { id: 1, jsonrpc: "2.0", method: system_health, params: [] }
         body_format: json
@@ -87,7 +87,7 @@
 
     - name: Get system_syncState
       ansible.builtin.uri:
-        url: http://127.0.0.1:{{ node_rpc_port }}
+        url: http://127.0.0.1:{{ molecule_rpc_port }}
         method: POST
         body: { id: 1, jsonrpc: "2.0", method: system_syncState, params: [] }
         body_format: json

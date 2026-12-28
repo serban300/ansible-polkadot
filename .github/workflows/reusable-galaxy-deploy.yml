@@ -4,7 +4,7 @@ on:
       ansible-version:
         required: false
         type: string
-        default: 9.0.1
+        default: 12.0.0
     secrets:
       api-token:
         required: true

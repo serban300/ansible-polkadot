@@ -1,16 +1,15 @@
 ---
-# Ansible checks these options when the role starts, whatever tags are used.
-# Defaults live in defaults/main.yml.
 argument_specs:
+  # Ansible checks these options when the role starts, whatever tags are used. Defaults live in defaults/main.yml.
   main:
     short_description: Deploy a Substrate/Polkadot node
     options:
-      node_binary_name:
-        description: Binary to install from the 'polkadot_sdk_release_url' release.
-        type: str
-        choices:
-          - polkadot
-          - polkadot-parachain
+      node_mode:
+        description:
+          - What the host runs, with the settings of the nodes it runs. See defaults/main.yml and README.md.
+          - It is merged with its layers, the 'node_mode__<suffix>' variables, and the merged result is checked against
+            the 'merged_node_mode' schema below, by the first tasks of the role.
+        type: dict
       node_binary_release_key_id:
         description:
           - ID of the GPG public key that signs the polkadot-sdk release binaries; every downloaded binary's signature is
@@ -18,33 +17,118 @@ argument_specs:
           - Omitted, it is the current release key from defaults/main.yml. An empty string skips the check.
         type: str
         required: false
-      node_role:
-        description: Role of the relay chain node.
-        type: str
-        choices:
-          - validator
-          - boot
-          - rpc
-          - full
-      node_parachain_role:
-        description: Role of the parachain node. Empty when not runnig a parachain node.
-        type: str
-        choices:
-          - ""
-          - collator
-          - full
-          - rpc
-      node_chain_backup_restoring_type:
-        description: How the relay chain database backup is restored. "none" skips the restore.
-        type: str
-        choices:
-          - http
-          - tar
-          - none
-      node_parachain_chain_backup_restoring_type:
-        description: How the parachain database backup is restored. "none" skips the restore.
-        type: str
-        choices:
-          - http
-          - tar
-          - none
+
+  # Not an entry point to run: the schema of 'node_mode' merged with its layers, which tasks/main.yml checks with
+  # ansible.builtin.validate_argument_spec. The relay chain and parachain settings, and their defaults, are documented
+  # in '_node_relay_chain_defaults' and '_node_parachain_defaults' in vars/main.yml: keep their keys in sync.
+  merged_node_mode:
+    short_description: Schema of node_mode, merged with its layers (not an entry point)
+    options:
+      node_mode:
+        description: node_mode, merged with its layers.
+        type: dict
+        required: true
+        # Keep the modes in sync with the keys of '_node_modes' in vars/main.yml.
+        options:
+          relay_chain:
+            description: A relay chain node ("polkadot"), with its settings.
+            type: dict
+            options: &relay_chain_options
+              public_name: {description: "Node name shown in telemetry. Defaults to the inventory hostname.", type: str}
+              role: {description: "Role of the relay chain node.", type: str, choices: [validator, boot, rpc, full]}
+              chain: {description: "Name of a built-in chain, e.g. polkadot.", type: str}
+              chainspec: {description: "Chain spec file URL or path, instead of chain.", type: str}
+              wasm_runtime: {description: "URL of a WASM runtime to override the on-chain one.", type: str}
+              p2p_private_key: {description: "Network key of the node (hex).", type: str, no_log: true}
+              p2p_public_key: {description: "Peer ID matching p2p_private_key.", type: str}
+              p2p_bind_addr: {description: "Address the p2p port listens on.", type: str}
+              p2p_port: {description: "P2P port.", type: int}
+              p2p_public_port: {description: "P2P port announced to peers. Not set: p2p_port.", type: int}
+              p2p_ws_port: {description: "P2P websocket port.", type: int}
+              prometheus_port: {description: "Prometheus metrics port.", type: int}
+              prometheus_external_enable: {description: "Expose the metrics on all interfaces.", type: bool}
+              rpc_port: {description: "RPC port.", type: int}
+              ws_max_connections: {description: "Maximum number of RPC connections.", type: int}
+              paritydb_enable: {description: "Use ParityDB instead of RocksDB.", type: bool}
+              db_cache: {description: "Database cache size in MiB. Not set: the binary's default.", type: int}
+              in_peers: {description: "Maximum inbound peers. Defaults to 25.", type: int}
+              out_peers: {description: "Maximum outbound peers. Defaults to 25.", type: int}
+              pruning: {description: "State pruning: number of blocks to keep.", type: int}
+              custom_options: {description: "Extra command line options.", type: list, elements: str}
+              chain_backup_restoring_type: {description: "How the database backup is restored.", type: str, choices: [http, tar, none]}
+              chain_backup_chain_path: {description: "Folder name of the chain inside the chains folder.", type: str}
+              chain_backup_http_base_url: {description: "Base URL of the HTTP backups.", type: str}
+              chain_backup_http_url: {description: "Full URL of the HTTP backup, instead of the base URL.", type: str}
+              chain_backup_url: {description: "URL of the tar backup.", type: str}
+              telemetry_enable: {description: "Send telemetry.", type: bool}
+              telemetry_url: {description: "Telemetry URL and verbosity, e.g. \"wss://telemetry.polkadot.io/submit/ 1\".", type: str}
+              log_trace_enable: {description: "Enable trace logging.", type: bool}
+              log_trace_config: {description: "Log targets for trace logging.", type: str}
+              log_debug_enable: {description: "Enable debug logging.", type: bool}
+              log_debug_config: {description: "Log targets for debug logging.", type: str}
+            required_one_of: &chain_or_chainspec [[chain, chainspec]]
+            required_if: &tar_backup_needs_url [[chain_backup_restoring_type, tar, [chain_backup_url]]]
+          parachain_embedded_relay_chain:
+            description: A parachain node, with the relay chain node it embeds ("polkadot-parachain").
+            type: dict
+            options:
+              relay_chain:
+                description: Settings of the embedded relay chain node.
+                type: dict
+                required: true
+                options: *relay_chain_options
+                required_one_of: *chain_or_chainspec
+                required_if: *tar_backup_needs_url
+              parachain: &parachain_spec
+                description: Settings of the parachain node.
+                type: dict
+                required: true
+                options:
+                  public_name: {description: "Node name shown in telemetry. Defaults to the inventory hostname.", type: str}
+                  role: {description: "Role of the parachain node.", type: str, choices: [collator, full, rpc]}
+                  chain: {description: "Name of a built-in chain, e.g. polkadot.", type: str}
+                  chainspec: {description: "Chain spec file URL or path, instead of chain.", type: str}
+                  wasm_runtime: {description: "URL of a WASM runtime to override the on-chain one.", type: str}
+                  p2p_private_key: {description: "Network key of the node (hex).", type: str, no_log: true}
+                  p2p_public_key: {description: "Peer ID matching p2p_private_key.", type: str}
+                  p2p_bind_addr: {description: "Address the p2p port listens on.", type: str}
+                  p2p_port: {description: "P2P port.", type: int}
+                  p2p_public_port: {description: "P2P port announced to peers. Not set: p2p_port.", type: int}
+                  p2p_ws_port: {description: "P2P websocket port.", type: int}
+                  prometheus_port: {description: "Prometheus metrics port.", type: int}
+                  prometheus_external_enable: {description: "Expose the metrics on all interfaces.", type: bool}
+                  rpc_port: {description: "RPC port.", type: int}
+                  ws_max_connections: {description: "Maximum number of RPC connections.", type: int}
+                  paritydb_enable: {description: "Use ParityDB instead of RocksDB.", type: bool}
+                  db_cache: {description: "Database cache size in MiB. Not set: the binary's default.", type: int}
+                  in_peers: {description: "Maximum inbound peers. Defaults to 25.", type: int}
+                  out_peers: {description: "Maximum outbound peers. Defaults to 25.", type: int}
+                  pruning: {description: "State pruning: number of blocks to keep.", type: int}
+                  custom_options: {description: "Extra command line options.", type: list, elements: str}
+                  chain_backup_restoring_type: {description: "How the database backup is restored.", type: str, choices: [http, tar, none]}
+                  chain_backup_chain_path: {description: "Folder name of the chain inside the chains folder.", type: str}
+                  chain_backup_http_base_url: {description: "Base URL of the HTTP backups.", type: str}
+                  chain_backup_http_url: {description: "Full URL of the HTTP backup, instead of the base URL.", type: str}
+                  chain_backup_url: {description: "URL of the tar backup.", type: str}
+                  telemetry_enable: {description: "Send telemetry.", type: bool}
+                  telemetry_url: {description: "Telemetry URL and verbosity, e.g. \"wss://telemetry.polkadot.io/submit/ 1\".", type: str}
+                  log_trace_enable: {description: "Enable trace logging.", type: bool}
+                  log_trace_config: {description: "Log targets for trace logging.", type: str}
+                required_one_of: *chain_or_chainspec
+                required_if: *tar_backup_needs_url
+          parachain_remote_relay_chain:
+            description:
+              - A parachain node that uses the relay chain node(s) at 'relay_chain_rpc_urls' instead of embedding one
+                ("polkadot-parachain").
+            type: dict
+            options:
+              relay_chain_rpc_urls:
+                description: RPC URLs of the relay chain node(s).
+                type: list
+                elements: str
+                required: true
+              parachain: *parachain_spec
+        mutually_exclusive:
+          - [relay_chain, parachain_embedded_relay_chain, parachain_remote_relay_chain]
+        required_one_of:
+          - [relay_chain, parachain_embedded_relay_chain, parachain_remote_relay_chain]

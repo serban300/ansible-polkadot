@@ -4,8 +4,6 @@ ansible_user: root
 
 # Common
 node_app_name: dummy
-node_parachain_rpc_port: 9954
-node_binary_name: polkadot-parachain
-# Collators need a fixed network key. This one is only for molecule tests.
-node_parachain_p2p_private_key: ed38c1fef21c54d05942cd4d2050d95219bd322ef753475a2900c1c7070cfa74
+# RPC port of the parachain node, set in converge.yml and read in verify.yml.
+molecule_parachain_rpc_port: 9954
 node_enable_public_ip_detection: false

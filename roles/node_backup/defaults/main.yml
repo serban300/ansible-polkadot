@@ -31,7 +31,7 @@ node_backup_wipe_cache_enable: false
 # List of the nodes deployed to the host
 # service_name - is used to extract information about db type and should be following:
 # node_chain-<[paritydb|rocksdb]-[prune|archive]
-#  where: `node_chain` is value of `node_chain` variable from `node` role.
+#  where: `node_chain` is the relay chain `chain` setting of `node_mode` in the `node` role.
 node_backup_targets: []
 # - service_name: polkadot-rocksdb-prune
 #   local_path: /opt/polkadot-rocksdb-prune/chains/polkadot/db

@@ -10,7 +10,7 @@ on:
       ansible-version:
         required: false
         type: string
-        default: 9.0.1
+        default: 12.0.0
 jobs:
   molecule:
     runs-on: ubuntu-22.04

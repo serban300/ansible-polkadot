@@ -12,8 +12,37 @@ _node_binary_arch_suffix: "{{ _node_binary_arch_suffixes[ansible_facts.architect
 # URL of a file of the release at 'polkadot_sdk_release_url'; its signature is at the same URL plus ".asc".
 _node_release_file_url: "{{ polkadot_sdk_release_url }}/%s{{ _node_binary_arch_suffix }}"
 
+# What each 'node_mode' runs: the binary of the release, and the settings of each node it runs, as set in 'node_mode'.
+# A node the mode doesn't run has no key: e.g. '_node_mode.parachain is defined' tells whether a parachain node runs.
+# Keep the keys in sync with the modes of the 'merged_node_mode' schema in meta/argument_specs.yml.
+_node_modes:
+  relay_chain:
+    binary: polkadot
+    relay_chain: "{{ _node_mode_settings }}"
+  parachain_embedded_relay_chain:
+    binary: polkadot-parachain
+    relay_chain: "{{ _node_mode_settings.relay_chain }}"
+    parachain: "{{ _node_mode_settings.parachain }}"
+  parachain_remote_relay_chain:
+    binary: polkadot-parachain
+    relay_chain_rpc_urls: "{{ _node_mode_settings.relay_chain_rpc_urls }}"
+    parachain: "{{ _node_mode_settings.parachain }}"
+
+# 'node_mode' and its layers ('node_mode__<suffix>' variables), in merge order. See defaults/main.yml.
+_node_mode_layers: "{{ query('varnames', '^node_mode(__.+)?$') | sort }}"
+# The merged 'node_mode'. tasks/main.yml checks it against the 'merged_node_mode' schema in meta/argument_specs.yml.
+_node_mode_config: "{{ query('vars', *_node_mode_layers) | combine(recursive=True) }}"
+# The mode: the only key of '_node_mode_config', and what it runs.
+_node_mode_name: "{{ _node_mode_config.keys() | first }}"
+# What the mode holds, as set: read it through '_node_mode', which arranges it the same way in every mode.
+_node_mode_settings: "{{ _node_mode_config[_node_mode_name] }}"
+_node_mode: "{{ _node_modes[_node_mode_name] }}"
+# The role that picks the memory limits ('_node_profiles'): the parachain node's when the mode runs one, the relay
+# chain node's otherwise. It is also the 'role' label of the annotation.
+_node_service_role: "{{ _node_parachain.role if _node_mode.parachain is defined else _node_relay_chain.role }}"
+
 # Files that make up each binary of the release, and the name each one is installed as.
-# Keep the keys in sync with the 'node_binary_name' choices in meta/argument_specs.yml.
+# Keep the keys in sync with the 'binary' values of '_node_modes'.
 _node_release_files:
   polkadot:
     - { name: polkadot, dst: "{{ _node_main_binary_file_name }}" }
@@ -52,25 +81,22 @@ _node_restore_list: >-
   {{ [] }}
   {%- endif -%}
 
+# The memory limits of the service, per role (see '_node_service_role').
 _node_profiles:
   validator:
-    in_peers: "25"
-    out_peers: "25"
     memory_high: 7900M
     memory_max: 8000M
   boot:
-    in_peers: "25"
-    out_peers: "25"
     memory_high: 10400M
     memory_max: 10500M
   rpc:
-    in_peers: "25"
-    out_peers: "25"
     memory_high: 5400M
     memory_max: 5500M
   full:
-    in_peers: "25"
-    out_peers: "25"
+    memory_high: 5400M
+    memory_max: 5500M
+  # Parachain collators.
+  collator:
     memory_high: 5400M
     memory_max: 5500M
 
@@ -78,38 +104,218 @@ _node_profiles:
 # Relaychain
 #####################################################################################
 
-_node_data_chain_path: "{{ _node_data_root_path }}{% if node_binary_name == 'polkadot-parachain' %}/polkadot{% endif %}/chains/{{ _node_chain_id }}"
+# Defaults of the relay chain settings, set in 'node_mode' (see defaults/main.yml).
+# Keep the keys in sync with the relay chain options of the 'merged_node_mode' schema in meta/argument_specs.yml.
+_node_relay_chain_defaults:
+  ### Main preferences
+  # It's used for telemetry
+  public_name: "{{ inventory_hostname }}"
+  # Role of the relay chain node: "validator", "boot", "full" or "rpc". It also picks the memory limits when no parachain
+  # node runs: see '_node_profiles'.
+  role: full
+  # Chain name. Required, unless 'chainspec' is set.
+  chain: ""
+  # Name of a chainspec template file from the "templates" folder, or the HTTPS URL of the file.
+  # When set, 'chain' is ignored.
+  chainspec: ""
+  # Link to the WASM runtime. It will be used by the "--wasm-runtime-overrides" CLI flag.
+  wasm_runtime: ""
+
+  ### Keys
+  ## p2p key
+  # If it's empty, the node will generate a default key file.
+  p2p_private_key: ""
+  # The public key is not used in the role, but it is useful to set for better search.
+  p2p_public_key: ""
+
+  ### Ports and addresses
+  ## p2p
+  p2p_bind_addr: "0.0.0.0"
+  p2p_port: "30333"
+  # Port used for the `--public-addr` flag, when 'node_enable_public_ip_detection' is true. Not set: 'p2p_port'.
+  p2p_public_port: ""
+  # It works only for the 'boot' mode!
+  p2p_ws_port: "30334"
+  ## prometheus
+  prometheus_port: "9615"
+  # bind prometheus port to 0.0.0.0
+  prometheus_external_enable: true
+  ## rpc (api) port configurations
+  rpc_port: "9944"
+  ws_max_connections: "100"
+
+  ### Node preferences
+  paritydb_enable: false
+  db_cache: ""
+  in_peers: "25"
+  out_peers: "25"
+
+  # Number of blocks to keep the state of, in state pruning mode. The recommended (default) value is 256.
+  # 0 disables state pruning: the state of all blocks is kept ('--state-pruning archive').
+  pruning: 256
+  # Any other options, as a list. For example:
+  #  - "--wasm-execution Compiled"
+  #  - "--rpc-methods Unsafe"
+  custom_options: []
+
+  ### Backup restoring
+  # Can be "http", "tar" or "none". If it's "none", the role will not restore the blockstore of the relay chain.
+  # It will also not perform a restore if the db folder exists and is not empty.
+  chain_backup_restoring_type: none
+  # Name of the folder the chain is stored in. The role needs it to find the right path to restore a backup.
+  # It's the chain ID in the chainspec. Some chain IDs are listed in README.md.
+  chain_backup_chain_path: ""
+
+  ## HTTP backups
+  # link to HTTP backups
+  chain_backup_http_base_url: https://snapshots.polkadot.io
+  # full link to a HTTP backup
+  chain_backup_http_url: ""
+
+  ## TAR backups
+  # Link to the tar backup file. A tar archive must contain the database on the root level.
+  chain_backup_url: ""
+
+  ### Logging and telemetry
+  telemetry_enable: true
+  # If you set an empty value, it will use the default telemetry server
+  telemetry_url: wss://telemetry.polkadot.io/submit/ 1
+  log_trace_enable: false
+  log_trace_config:
+    babe=trace,imonline=trace,slots=trace,sync=trace,consensus=trace,client=trace,forks=trace,txpool=debug,afg=trace,sub-authority-discovery=debug,sc_offchain=trace,runtime=trace,staking=trace,runtime::election-provider=trace
+  log_debug_enable: false
+  log_debug_config:
+    parachain=debug,babe=debug,imonline=debug,slots=debug,sync=debug,consensus=debug,client=debug,forks=debug,txpool=debug,afg=debug,sub-authority-discovery=debug,sc_offchain=debug,runtime=debug,staking=debug,runtime::election-provider=debug
+
+# The relay chain settings the role uses: the defaults, replaced by the ones set in 'node_mode'. Only the defaults when
+# the mode runs no relay chain node.
+_node_relay_chain: "{{ _node_relay_chain_defaults | combine(_node_mode.relay_chain | default({})) }}"
+
+_node_data_chain_path: "{{ _node_data_root_path }}{% if _node_mode.parachain is defined %}/polkadot{% endif %}/chains/{{ _node_chain_id }}"
 _node_p2p_key_file: "{{ _node_user_home_path }}/keys/{{ node_app_name }}_relaychain_p2p_key"
 _node_chainspec_file: "{{ _node_user_home_path }}/chainspecs/{{ node_app_name }}_relaychain_chainspec.json"
 
 # tasks/100-tests.yml makes sure the chosen restoring type has its URL.
-_node_restore_relaychain: "{{ node_chain_backup_restoring_type != 'none' }}"
+_node_restore_relaychain: "{{ _node_relay_chain.chain_backup_restoring_type != 'none' }}"
 _node_chain_backup_data:
   part: relaychain
-  restoring_type: "{{ node_chain_backup_restoring_type }}"
+  restoring_type: "{{ _node_relay_chain.chain_backup_restoring_type }}"
   chain_path: "{{ _node_data_chain_path }}"
-  db_folder: "{{ 'paritydb' if node_paritydb_enable else 'db' }}"
-  tar_url: "{{ node_chain_backup_url }}"
-  http_url: "{{ node_chain_backup_http_base_url + '/' + node_chain + ('-paritydb' if node_paritydb_enable else '-rocksdb') + ('-prune' if node_pruning > 0 else '-archive')
-    }}"
-  custom_http_url: "{{ node_chain_backup_http_url }}"
+  db_folder: "{{ 'paritydb' if _node_relay_chain.paritydb_enable else 'db' }}"
+  tar_url: "{{ _node_relay_chain.chain_backup_url }}"
+  http_url: >-
+    {{ _node_relay_chain.chain_backup_http_base_url + '/' + _node_relay_chain.chain
+    + ('-paritydb' if _node_relay_chain.paritydb_enable else '-rocksdb')
+    + ('-prune' if _node_relay_chain.pruning > 0 else '-archive') }}
+  custom_http_url: "{{ _node_relay_chain.chain_backup_http_url }}"
 
 #####################################################################################
 # Parachain
 #####################################################################################
+
+# Defaults of the parachain settings, set in 'node_mode' (see defaults/main.yml).
+# Keep the keys in sync with the parachain options of the 'merged_node_mode' schema in meta/argument_specs.yml.
+_node_parachain_defaults:
+  ### Main preferences
+  # It's used for telemetry
+  public_name: "{{ inventory_hostname }}"
+  # Role of the parachain node: "collator", "full" or "rpc". It also picks the memory limits: see '_node_profiles'.
+  role: full
+  # Chain name. Required, unless 'chainspec' is set.
+  chain: ""
+  # Name of a chainspec template file from the "templates" folder, or the HTTPS URL of the file.
+  # When set, 'chain' is ignored.
+  chainspec: ""
+  # Link to the WASM runtime. It will be used by the "--wasm-runtime-overrides" CLI flag.
+  wasm_runtime: ""
+
+  ### Keys
+  ## p2p key
+  # If it's empty, the node will generate a default key file.
+  p2p_private_key: ""
+  # The public key is not used in the role, but it is useful to set for better search.
+  p2p_public_key: ""
+
+  ### Ports and addresses
+  ## p2p
+  p2p_bind_addr: "0.0.0.0"
+  p2p_port: "30343"
+  # Port used for the `--public-addr` flag, when 'node_enable_public_ip_detection' is true. Not set: 'p2p_port'.
+  p2p_public_port: ""
+  # Not used by the role.
+  p2p_ws_port: "30344"
+  ## prometheus
+  prometheus_port: "9625"
+  # bind prometheus port to 0.0.0.0
+  prometheus_external_enable: true
+  ## rpc (api) port configurations
+  rpc_port: "9954"
+  ws_max_connections: "100"
+
+  ### Node preferences
+  paritydb_enable: false
+  db_cache: ""
+  in_peers: "25"
+  out_peers: "25"
+
+  # Number of blocks to keep the state of, in state pruning mode. The recommended (default) value is 256.
+  # 0 disables state pruning: the state of all blocks is kept ('--state-pruning archive').
+  pruning: 256
+  # Any other options, as a list. For example:
+  #  - "--wasm-execution Compiled"
+  #  - "--rpc-methods Unsafe"
+  custom_options: []
+
+  ### Backup restoring
+  # Can be "http", "tar" or "none". If it's "none", the role will not restore the blockstore of the parachain.
+  # It will also not perform a restore if the db folder exists and is not empty.
+  chain_backup_restoring_type: none
+  # Name of the folder the chain is stored in. The role needs it to find the right path to restore a backup.
+  # It's the chain ID in the chainspec. Some chain IDs are listed in README.md.
+  chain_backup_chain_path: ""
+
+  ## HTTP backups
+  # link to HTTP backups
+  chain_backup_http_base_url: "{{ _node_relay_chain.chain_backup_http_base_url }}"
+  # full link to a HTTP backup
+  chain_backup_http_url: ""
+
+  ## TAR backups
+  # Link to the tar backup file. A tar archive must contain the database on the root level.
+  chain_backup_url: ""
+
+  ### Logging and telemetry
+  telemetry_enable: true
+  # If you set an empty value, it will use the default telemetry server
+  telemetry_url: wss://telemetry.polkadot.io/submit/ 1
+  log_trace_enable: false
+  log_trace_config:
+    babe=trace,imonline=trace,slots=trace,sync=trace,consensus=trace,client=trace,forks=trace,txpool=debug,afg=trace,sub-authority-discovery=debug,sc_offchain=trace,runtime=trace,staking=trace,runtime::election-provider=trace
+
+# The parachain settings the role uses: the defaults, replaced by the ones set in 'node_mode'. Only the defaults when
+# the mode runs no parachain node.
+_node_parachain: "{{ _node_parachain_defaults | combine(_node_mode.parachain | default({})) }}"
+
+# Variables that set what 'node_mode' sets now: the flat relay chain settings ('node_<setting>'), the flat parachain
+# settings ('node_parachain_<setting>', with 'node_parachain_relay_chain_rpc_urls') and 'node_binary_name'.
+# tasks/main.yml stops when any is set, instead of silently ignoring it.
+_node_replaced_variables: >-
+  {{ query('varnames', '^node_(' + (_node_relay_chain_defaults.keys() | join('|')) + ')$')
+  + query('varnames', '^node_parachain_(' + (_node_parachain_defaults.keys() | join('|')) + '|relay_chain_rpc_urls)$')
+  + query('varnames', '^node_binary_name$') }}
 
 _node_parachain_data_chain_path: "{{ _node_data_root_path }}/chains/{{ _node_parachain_chain_id }}"
 _node_parachain_p2p_key_file: "{{ _node_user_home_path }}/keys/{{ node_app_name }}_parachain_p2p_key"
 _node_parachain_chainspec_file: "{{ _node_user_home_path }}/chainspecs/{{ node_app_name }}_parachain_chainspec.json"
 
 # tasks/100-tests.yml makes sure the chosen restoring type has its URL.
-_node_restore_parachain: "{{ node_binary_name == 'polkadot-parachain' and node_parachain_chain_backup_restoring_type != 'none' }}"
+_node_restore_parachain: "{{ _node_mode.parachain is defined and _node_parachain.chain_backup_restoring_type != 'none' }}"
 _node_parachain_chain_backup_data:
   part: parachain
-  restoring_type: "{{ node_parachain_chain_backup_restoring_type }}"
+  restoring_type: "{{ _node_parachain.chain_backup_restoring_type }}"
   chain_path: "{{ _node_parachain_data_chain_path }}"
-  db_folder: "{{ 'paritydb' if node_parachain_paritydb_enable else 'db' }}"
-  tar_url: "{{ node_parachain_chain_backup_url }}"
-  http_url: "{{ node_parachain_chain_backup_http_base_url + '/' + node_parachain_chain + ('-paritydb' if node_parachain_paritydb_enable else '-rocksdb') + ('-prune'
-    if node_parachain_pruning > 0 else '-archive') }}"
-  custom_http_url: "{{ node_parachain_chain_backup_http_url }}"
+  db_folder: "{{ 'paritydb' if _node_parachain.paritydb_enable else 'db' }}"
+  tar_url: "{{ _node_parachain.chain_backup_url }}"
+  http_url: "{{ _node_parachain.chain_backup_http_base_url + '/' + _node_parachain.chain + ('-paritydb' if _node_parachain.paritydb_enable else '-rocksdb') + ('-prune'
+    if _node_parachain.pruning > 0 else '-archive') }}"
+  custom_http_url: "{{ _node_parachain.chain_backup_http_url }}"

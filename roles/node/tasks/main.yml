@@ -15,6 +15,37 @@
   when: ansible_facts.os_family != 'Debian' or ansible_facts.architecture not in _node_binary_arch_suffixes
   tags: [always]
 
+# Tagged 'always' too, like the checks below: the settings may use the public IP (e.g. in custom_options), so it is
+# known before anything reads them, whatever tags are chosen. It sets 'ipify_public_ip'.
+- name: node | Get public IP
+  community.general.ipify_facts:
+    timeout: 30
+  register: _node_ipify_result
+  until: _node_ipify_result.failed is defined and not _node_ipify_result.failed
+  retries: 3
+  delay: 10
+  when: node_enable_public_ip_detection | bool
+  tags: [always]
+
+# Both tagged 'always' too: they run before anything changes on the host, whatever tags are chosen.
+- name: node | Check that no variable replaced by node_mode is set
+  ansible.builtin.fail:
+    msg: >-
+      These variables are replaced by node_mode (see the role's defaults/main.yml and README.md):
+      {{ _node_replaced_variables | join(', ') }}. Set their settings in node_mode instead: the relay chain settings
+      (node_<setting>) in its relay chain settings, the parachain settings (node_parachain_<setting>) in its 'parachain'
+      settings, node_parachain_relay_chain_rpc_urls as 'relay_chain_rpc_urls' of the 'parachain_remote_relay_chain'
+      mode, and node_binary_name as the mode.
+  when: _node_replaced_variables | length > 0
+  tags: [always]
+
+- name: node | Check node_mode, merged with its layers, against the merged_node_mode schema
+  ansible.builtin.validate_argument_spec:
+    argument_spec: "{{ (lookup('ansible.builtin.file', role_path + '/meta/argument_specs.yml') | from_yaml).argument_specs.merged_node_mode.options }}"
+    provided_arguments:
+      node_mode: "{{ _node_mode_config }}"
+  tags: [always]
+
 - name: node | Tests
   ansible.builtin.include_tasks:
     file: 100-tests.yml
