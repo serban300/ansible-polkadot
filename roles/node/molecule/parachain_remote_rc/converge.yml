@@ -8,8 +8,13 @@
         name: node
       vars:
         node_app_name: parachain-shell
-        node_parachain_chain: asset-hub-westend-local
-        node_parachain_role: collator
-        node_parachain_chain_backup_restoring_type: none
-        node_parachain_relay_chain_rpc_urls: [ws://127.0.0.1:9944]
-        node_prometheus_file_exporter_path: /tmp/substrate-pc.prom
+        node_mode:
+          parachain_remote_relay_chain:
+            relay_chain_rpc_urls: [ws://127.0.0.1:9944]
+            parachain:
+              role: collator
+              chain: asset-hub-westend-local
+              rpc_port: "{{ molecule_parachain_rpc_port }}"
+              # Collators need a fixed network key. This one is only for molecule tests.
+              p2p_private_key: ed38c1fef21c54d05942cd4d2050d95219bd322ef753475a2900c1c7070cfa74
+              chain_backup_restoring_type: none

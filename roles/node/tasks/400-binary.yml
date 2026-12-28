@@ -1,7 +1,7 @@
 ---
 - name: Binary | Set variables
   ansible.builtin.set_fact:
-    _node_binaries: "{{ _node_release_files[node_binary_name] }}"
+    _node_binaries: "{{ _node_release_files[_node_mode.binary] }}"
     _node_temp_binary_path: "{{ _node_temp_dir.path }}/bin"
 
 - name: Binary | Check current binary path exists
@@ -90,7 +90,6 @@
     _node_version_msg: |
       Current version: {{ current_version }}
       New version:     {{ new_version }}
-    _node_commit_hash: "{{ new_version.split('-')[1] }}"
     _node_version_equal: "{{ current_version == new_version }}"
   vars:
     current_version: "{% if _node_current_version.stdout is defined -%} {{ _node_current_version.stdout.split(' ')[1] }}{%- else -%}absent{%- endif %}"
@@ -122,12 +121,3 @@
   notify: restart service {{ node_handler_id }}
   # In check mode on a first deployment, the bin directory doesn't exist yet.
   ignore_errors: "{{ ansible_check_mode and not _node_binary_path_stat.stat.exists }}"
-
-- name: Binary | Create annotation in Prometheus
-  ansible.builtin.template:
-    src: annotation.j2
-    dest: "{{ node_prometheus_file_exporter_path }}"
-    owner: root
-    group: root
-    mode: "0644"
-  when: node_prometheus_file_exporter_path != ''

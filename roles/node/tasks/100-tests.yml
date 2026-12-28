@@ -9,50 +9,71 @@
     msg: The 'node_app_name' variable can't be empty!
   when: node_app_name == ''
 
-- name: Test | Check node_chain
+- name: Test | Check the relay chain chain
   ansible.builtin.fail:
-    msg: The 'node_chain' variable can't be empty!
+    msg: The relay chain 'chain' setting in node_mode can't be empty!
   when:
-    - node_chain == ''
-    - node_chainspec == ''
-    - node_parachain_relay_chain_rpc_urls == []
+    - _node_mode.relay_chain is defined
+    - _node_mode.relay_chain.chain == ''
 
-- name: Test | Check node_parachain_chain
+- name: Test | Check the parachain chain
   ansible.builtin.fail:
-    msg: The 'node_parachain_chain' variable can't be empty!
-  when: node_binary_name == 'polkadot-parachain' and node_parachain_chain == '' and node_parachain_chainspec == ''
+    msg: The parachain 'chain' setting in node_mode can't be empty!
+  when:
+    - _node_mode.parachain is defined
+    - _node_mode.parachain.chain == ''
 
 - name: Test | Check correctness of role variables
   ansible.builtin.fail:
-    msg: You use the wrong combination of 'node_role' and 'node_parachain_role' variables!
-  when: node_role == 'validator' and node_parachain_role == 'collator'
+    msg: A relay chain node whose 'role' setting is 'validator' can't run with a parachain node whose 'role' setting is 'collator'!
+  when:
+    - _node_mode.relay_chain is defined
+    - _node_mode.parachain is defined
+    - _node_mode.relay_chain.role == 'validator'
+    - _node_mode.parachain.role == 'collator'
 
 - name: Test | Check node_app_name
   ansible.builtin.fail:
     msg: The 'node_app_name' variable can contain only '0-9a-zA-Z_-' symbols!
   when: node_app_name is regex('[^0-9a-zA-Z_-]+')
 
-- name: Test | Check node_chain_backup_url
+- name: Test | Check the relay chain tar backup URL
   ansible.builtin.fail:
-    msg: If you use tar backups, you have to set the node_chain_backup_url variable
-  when: node_chain_backup_restoring_type == 'tar' and node_chain_backup_url == ''
+    msg: If you use tar backups, you have to set the relay chain 'chain_backup_url' setting in node_mode
+  when:
+    - _node_mode.relay_chain is defined
+    - _node_mode.relay_chain.chain_backup_restoring_type == 'tar'
+    - _node_mode.relay_chain.chain_backup_url == ''
 
-- name: Test | Check node_parachain_chain_backup_url
+- name: Test | Check the parachain tar backup URL
   ansible.builtin.fail:
-    msg: If you use tar backups, you have to set the node_parachain_chain_backup_url variable
-  when: node_parachain_chain_backup_restoring_type == 'tar' and node_parachain_chain_backup_url == ''
+    msg: If you use tar backups, you have to set the parachain 'chain_backup_url' setting in node_mode
+  when:
+    - _node_mode.parachain is defined
+    - _node_mode.parachain.chain_backup_restoring_type == 'tar'
+    - _node_mode.parachain.chain_backup_url == ''
 
-- name: Test | Check node_chain_backup_http_base_url
+- name: Test | Check the relay chain HTTP backup URL
   ansible.builtin.fail:
-    msg: If you use HTTP backups, you have to set the node_chain_backup_http_base_url or node_chain_backup_http_url variable
-  when: node_chain_backup_restoring_type == 'http' and node_chain_backup_http_base_url == '' and node_chain_backup_http_url == ''
+    msg: If you use HTTP backups, you have to set the relay chain 'chain_backup_http_base_url' or 'chain_backup_http_url' setting in node_mode
+  when:
+    - _node_mode.relay_chain is defined
+    - _node_mode.relay_chain.chain_backup_restoring_type == 'http'
+    - _node_mode.relay_chain.chain_backup_http_base_url == ''
+    - _node_mode.relay_chain.chain_backup_http_url == ''
 
-- name: Test | Check node_parachain_chain_backup_http_base_url
+- name: Test | Check the parachain HTTP backup URL
   ansible.builtin.fail:
-    msg: If you use HTTP backups, you have to set the node_parachain_chain_backup_http_base_url or node_parachain_chain_backup_http_url variable
-  when: node_parachain_chain_backup_restoring_type == 'http' and node_parachain_chain_backup_http_base_url == '' and node_parachain_chain_backup_http_url == ''
+    msg: If you use HTTP backups, you have to set the parachain 'chain_backup_http_base_url' or 'chain_backup_http_url' setting in node_mode
+  when:
+    - _node_mode.parachain is defined
+    - _node_mode.parachain.chain_backup_restoring_type == 'http'
+    - _node_mode.parachain.chain_backup_http_base_url == ''
+    - _node_mode.parachain.chain_backup_http_url == ''
 
 - name: Test | Check number of executions in play
   ansible.builtin.fail:
     msg: "If you execute {{ ansible_role_name }} role multiple time in one play, please set node_handler_id "
-  when: ansible_play_role_names | regex_findall(ansible_role_name) | length > 1 and node_handler_id == ''
+  when:
+    - ansible_play_role_names | regex_findall(ansible_role_name) | length > 1
+    - node_handler_id == ''

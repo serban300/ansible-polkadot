@@ -3,18 +3,20 @@
 ansible_user: root
 
 ## Node
-node_chain: polkadot
-node_app_name: "{{ node_chain }}"
-node_rpc_port: 9944
-node_pruning: 256
-node_paritydb_enable: true
-node_chain_backup_restoring_type: none
-node_parachain_chain_backup_restoring_type: none
-# This private key is only for modulecule tests
-# Note: don't modify this key either, because the last character (which is invisible here) is special
-# and without it, subkey won't be able to work with it
-node_p2p_private_key: a4964e8e979c29fcdd79403db8c374cae91857e69a13162f7664a6529bd66093
-node_prometheus_file_exporter_path: /tmp/substrate.prom
+# RPC port of the node, set in node_mode and read in verify.yml.
+molecule_rpc_port: 9944
+node_app_name: polkadot
+node_mode:
+  relay_chain:
+    chain: polkadot
+    rpc_port: "{{ molecule_rpc_port }}"
+    pruning: 256
+    paritydb_enable: true
+    chain_backup_restoring_type: none
+    # This private key is only for modulecule tests
+    # Note: don't modify this key either, because the last character (which is invisible here) is special
+    # and without it, subkey won't be able to work with it
+    p2p_private_key: a4964e8e979c29fcdd79403db8c374cae91857e69a13162f7664a6529bd66093
 node_data_root_path: /opt/polkadot-root
 node_memory_profiler_log_path: /opt/polkadot-root-logs
 node_enable_public_ip_detection: false

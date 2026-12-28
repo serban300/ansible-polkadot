@@ -8,7 +8,7 @@
 
 - name: Wipe | Delete relaychain DB
   ansible.builtin.file:
-    path: "{{ _node_data_chain_path }}"
+    path: "{{ _node_mode.relay_chain_derived.data_chain_path }}"
     state: absent
   vars:
     # remove whole `chains` folder
@@ -18,11 +18,13 @@
   register: _node_wipe_results
   until: not _node_wipe_results.failed
   delay: 60
-  when: node_database_wipe | bool
+  when:
+    - _node_mode.relay_chain is defined
+    - node_database_wipe | bool
 
 - name: Wipe | Delete parachain DB
   ansible.builtin.file:
-    path: "{{ _node_parachain_data_chain_path }}"
+    path: "{{ _node_mode.parachain_derived.data_chain_path }}"
     state: absent
   vars:
     _node_parachain_chain_id: ""
@@ -31,7 +33,9 @@
   register: _node_wipe_results
   until: not _node_wipe_results.failed
   delay: 60
-  when: node_binary_name == 'polkadot-parachain' and (node_parachain_database_wipe | bool)
+  when:
+    - _node_mode.parachain is defined
+    - node_parachain_database_wipe | bool
 
 # we need it to update information about free space after the wipe
 - name: Wipe | Gather facts

@@ -14,6 +14,24 @@
   when: ansible_facts.os_family != 'Debian' or ansible_facts.architecture not in _node_binary_arch_suffixes
   tags: [always]
 
+# Before anything reads the settings, which may use it (e.g. in custom_options).
+- name: node | Get public IP
+  community.general.ipify_facts:
+    timeout: 30
+  register: _node_ipify_result
+  until: _node_ipify_result.failed is defined and not _node_ipify_result.failed
+  retries: 3
+  delay: 10
+  when: node_enable_public_ip_detection | bool
+  tags: [always]
+
+- name: node | Check node_mode, merged with its layers, against the merged_node_mode schema
+  ansible.builtin.validate_argument_spec:
+    argument_spec: "{{ (lookup('ansible.builtin.file', role_path + '/meta/argument_specs.yml') | from_yaml).argument_specs.merged_node_mode.options }}"
+    provided_arguments:
+      node_mode: "{{ _node_mode_config }}"
+  tags: [always]
+
 - name: node | Tests
   ansible.builtin.include_tasks:
     file: 100-tests.yml
@@ -112,7 +130,7 @@
     file: 700-get-chainid.yml
     apply:
       tags: [node, node-restore-chain]
-  when: _node_restore_relaychain or _node_restore_parachain
+  when: _node_restore_list | length > 0
   tags: [node, node-restore-chain]
 
 - name: node | Restore chain
@@ -136,7 +154,9 @@
     file: "002-restart.yml"
     apply:
       tags: [node, node-restart]
-  when: node_start_service | bool and node_force_restart | bool
+  when:
+    - node_start_service | bool
+    - node_force_restart | bool
   tags: [node, node-restart]
 
 - name: node | Post tasks

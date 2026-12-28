@@ -13,12 +13,12 @@
       vars:
         node_app_name: relaychain-shell
         node_data_root_path: /opt/{{ node_app_name }}
-        node_chain: westend-dev
-        node_role: validator
-        # Validators need a fixed network key. This one is only for molecule tests.
-        node_p2p_private_key: 21a27b006b5045c9a30b94d2f5cb059d4b65c9340577ab61e3ec7b6e888691e9
-        node_custom_options: [--alice]
-        node_binary_name: polkadot
-        node_rpc_port: 9944
-        node_chain_backup_restoring_type: none
-        node_prometheus_file_exporter_path: /tmp/substrate-rc.prom
+        node_mode:
+          relay_chain:
+            role: validator
+            chain: westend-dev
+            # Validators need a fixed network key. This one is only for molecule tests.
+            p2p_private_key: 21a27b006b5045c9a30b94d2f5cb059d4b65c9340577ab61e3ec7b6e888691e9
+            custom_options: [--alice]
+            rpc_port: 9944
+            chain_backup_restoring_type: none

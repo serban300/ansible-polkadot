@@ -16,7 +16,7 @@
 
     - name: Get parachain system_health
       ansible.builtin.uri:
-        url: http://127.0.0.1:{{ node_parachain_rpc_port }}
+        url: http://127.0.0.1:{{ molecule_parachain_rpc_port }}
         method: POST
         body: { id: 1, jsonrpc: "2.0", method: system_health, params: [] }
         body_format: json
