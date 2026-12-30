@@ -9,15 +9,13 @@ nginx_sites:
     domain: a.rpc.lan
     ssl_issuer: letsencrypt
     params:
-      rpc_port: 9933
-      rpc_ws_port: 9944
+      rpc_port: 9944
   - template: site-rpc.j2
     domain: b.rpc.lan
     ssl_issuer: manual
     ssl_manual_cert_file: test1.pem
     params:
-      rpc_port: 9933
-      rpc_ws_port: 9944
+      rpc_port: 9944
   - template: site-connect.j2
     domain: c.rpc.lan
     ssl_issuer: letsencrypt

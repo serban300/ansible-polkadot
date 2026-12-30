@@ -74,7 +74,6 @@
         - { src: pebble.service.j2, dst: /etc/systemd/system/pebble.service }
         - { src: pebble-config.json.j2, dst: "{{ pebble_conf_dir }}pebble-config.json" }
         - { src: websocat.service.j2, dst: /etc/systemd/system/websocat.service }
-        - { src: http-stub.service.j2, dst: /etc/systemd/system/http-stub.service }
     - name: prepare | run services
       ansible.builtin.systemd:
         name: "{{ item }}"
@@ -83,7 +82,6 @@
         daemon_reload: true
       loop:
         - pebble.service
-        - http-stub.service
         - websocat.service
     - name: prepare | collect service facts
       ansible.builtin.service_facts:
@@ -92,5 +90,4 @@
         that: ansible_facts.services[item].state == 'running'
       loop:
         - pebble.service
-        - http-stub.service
         - websocat.service

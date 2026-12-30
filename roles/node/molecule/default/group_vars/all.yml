@@ -9,7 +9,8 @@ node_app_name: polkadot
 node_mode:
   relay_chain:
     chain: polkadot
-    rpc_port: "{{ molecule_rpc_port }}"
+    rpc_safe_endpoint:
+      port: "{{ molecule_rpc_port }}"
     pruning: 256
     paritydb_enable: true
     chain_backup_restoring_type: none
@@ -20,3 +21,11 @@ node_mode:
 node_data_root_path: /opt/polkadot-root
 node_memory_profiler_log_path: /opt/polkadot-root-logs
 node_enable_public_ip_detection: false
+# Resource settings, checked by verify.yml. The memory limits fit the 8 GB test container.
+node_memory_low: 64M
+node_memory_high: 6G
+node_memory_max: 7G
+node_cpu_weight: 1000
+node_io_weight: 1000
+node_oom_score_adjust: -900
+node_managed_oom_preference: avoid

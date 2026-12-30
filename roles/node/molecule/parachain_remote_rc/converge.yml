@@ -12,9 +12,10 @@
           parachain_remote_relay_chain:
             relay_chain_rpc_urls: [ws://127.0.0.1:9944]
             parachain:
-              role: collator
+              collator: true
               chain: asset-hub-westend-local
-              rpc_port: "{{ molecule_parachain_rpc_port }}"
+              rpc_safe_endpoint:
+                port: "{{ molecule_parachain_rpc_port }}"
               # Collators need a fixed network key. This one is only for molecule tests.
               p2p_private_key: ed38c1fef21c54d05942cd4d2050d95219bd322ef753475a2900c1c7070cfa74
               chain_backup_restoring_type: none

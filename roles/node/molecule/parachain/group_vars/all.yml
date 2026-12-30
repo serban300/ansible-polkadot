@@ -14,12 +14,14 @@ node_mode:
     relay_chain:
       chain: paseo
       chainspec: https://paritytech.github.io/chainspecs/paseo/relaychain/chainspec.json
-      rpc_port: "{{ molecule_rpc_port }}"
+      rpc_safe_endpoint:
+        port: "{{ molecule_rpc_port }}"
       chain_backup_restoring_type: none
     parachain:
-      role: collator
+      collator: true
       chain: asset-hub-westend-local
-      rpc_port: "{{ molecule_parachain_rpc_port }}"
+      rpc_safe_endpoint:
+        port: "{{ molecule_parachain_rpc_port }}"
       # Collators need a fixed network key. This one is only for molecule tests.
       p2p_private_key: a083ff93bff238b1a2f02d0d1d8a033ce598b7db2493e8ad3af1e11ecec36074
       chain_backup_restoring_type: none

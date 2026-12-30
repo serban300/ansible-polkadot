@@ -1,15 +1,6 @@
+# The node's RPC server, which serves HTTP and WebSocket on the same port.
 upstream rpc_{{ item.site_id }} {
   server 127.0.0.1:{{ item.params.rpc_port | default('9944') }};
-}
-
-upstream ws_{{ item.site_id }} {
-  server 127.0.0.1:{{ item.params.rpc_ws_port | default('9944') }};
-}
-
-# map to different upstream backends based on header
-map $http_upgrade $endpoint_{{ item.site_id }} {
-  default ws_{{ item.site_id }};
-  ''      rpc_{{ item.site_id }};
 }
 
 server {
@@ -28,7 +19,7 @@ server {
     limit_req zone=zone burst={{ nginx_burst_request_rate }};
     proxy_buffers 16 4k;
     proxy_buffer_size 2k;
-    proxy_pass http://$endpoint_{{ item.site_id }};
+    proxy_pass http://rpc_{{ item.site_id }};
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "Upgrade";
@@ -45,7 +36,7 @@ server {
     limit_req zone=zone burst={{ nginx_burst_request_rate }};
     proxy_buffers 16 4k;
     proxy_buffer_size 2k;
-    proxy_pass http://$endpoint_{{ item.site_id }};
+    proxy_pass http://rpc_{{ item.site_id }};
     proxy_http_version 1.1;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "Upgrade";

@@ -25,12 +25,25 @@ polkadot_sdk_release_url: https://github.com/paritytech/polkadot-sdk/releases/do
 # Empty skips the check.
 node_binary_release_key_id: 90BD75EBBB8E95CB3DA6078F94A4029AB4B35DAE
 
-### Node preferences
-# Memory limits of the service (systemd 'MemoryHigh' and 'MemoryMax'). Set them per kind of host in the inventory, e.g.
-# in the group_vars of the validators.
-node_memory_high: 5400M
-node_memory_max: 5500M
+### Resources (systemd settings of the service). null: systemd's default.
+# The nodes of a host share the 'polkadot.slice' slice: give the node that must win when resources run short the
+# higher values, in its own role run, not in the host's inventory, which every run shares.
+# Memory reclaimed from the other nodes last ('MemoryLow'), e.g. "32G". Keep low <= high < max.
+node_memory_low: null
+# Above it, the node is throttled ('MemoryHigh').
+node_memory_high: null
+# Above it, the node is killed ('MemoryMax').
+node_memory_max: null
+# Share of the busy CPUs ('CPUWeight', default 100).
+node_cpu_weight: null
+# Share of the busy disks ('IOWeight', default 100). Needs the BFQ scheduler or io.cost, which NVMe disks usually lack.
+node_io_weight: null
+# Kernel OOM killer: negative values make it kill other processes first ('OOMScoreAdjust').
+node_oom_score_adjust: null
+# systemd-oomd, where it runs (not on Debian by default): "avoid" or "omit" ('ManagedOOMPreference').
+node_managed_oom_preference: none
 
+### Node preferences
 # Enable detailed log output. Includes displaying the log target, log level, and thread name.
 node_enable_detailed_log_output: true
 

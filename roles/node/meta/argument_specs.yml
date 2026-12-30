@@ -12,6 +12,28 @@ argument_specs:
         description: ID of the GPG key that signs the release binaries. Empty skips the signature check.
         type: str
         required: false
+      node_memory_low:
+        description: Memory reclaimed from the other nodes last (systemd 'MemoryLow'), e.g. "32G".
+        type: str
+      node_memory_high:
+        description: Throttling limit (systemd 'MemoryHigh'), e.g. "60000M".
+        type: str
+      node_memory_max:
+        description: Hard limit (systemd 'MemoryMax'), e.g. "60500M".
+        type: str
+      node_cpu_weight:
+        description: CPU share (systemd 'CPUWeight', 1-10000).
+        type: int
+      node_io_weight:
+        description: Disk share (systemd 'IOWeight', 1-10000).
+        type: int
+      node_oom_score_adjust:
+        description: OOM killer score adjustment (systemd 'OOMScoreAdjust', -1000 to 1000).
+        type: int
+      node_managed_oom_preference:
+        description: systemd-oomd preference (systemd 'ManagedOOMPreference').
+        type: str
+        choices: [none, avoid, omit]
 
   # Not an entry point to run: the schema of 'node_mode' merged with its layers, which tasks/main.yml checks with
   # ansible.builtin.validate_argument_spec. The relay chain and parachain settings, and their defaults, are documented
@@ -30,7 +52,7 @@ argument_specs:
             type: dict
             options: &relay_chain_options
               public_name: {description: "Node name shown in telemetry. Defaults to the inventory hostname.", type: str}
-              role: {description: "Role of the relay chain node.", type: str, choices: [validator, boot, rpc, full]}
+              validator: {description: "Run the node as a validator.", type: bool}
               chain: {description: "Chain name, e.g. polkadot. The node runs it, unless chainspec is set.", type: str, required: true}
               chainspec: {description: "Chain spec file URL or path. When set, the node runs it instead of the named chain.", type: str}
               wasm_runtime: {description: "URL of a WASM runtime to override the on-chain one.", type: str}
@@ -39,11 +61,19 @@ argument_specs:
               p2p_bind_addr: {description: "Address the p2p port listens on.", type: str}
               p2p_port: {description: "P2P port.", type: int}
               p2p_public_port: {description: "P2P port announced to peers. Not set: p2p_port.", type: int}
-              p2p_ws_port: {description: "P2P websocket port.", type: int}
+              p2p_ws_port: {description: "P2P websocket port. Not set: none.", type: int}
               prometheus_port: {description: "Prometheus metrics port.", type: int}
               prometheus_external_enable: {description: "Expose the metrics on all interfaces.", type: bool}
-              rpc_port: {description: "RPC port.", type: int}
-              ws_max_connections: {description: "Maximum number of RPC connections.", type: int}
+              rpc_safe_endpoint: &rpc_safe_endpoint_spec
+                description: RPC server for the safe methods, on 127.0.0.1. Used by the health check.
+                type: dict
+                options: &rpc_endpoint_options
+                  port: {description: "Port.", type: int, required: true}
+                  max_connections: {description: "Maximum connections. Not set: 100.", type: int}
+              rpc_unsafe_endpoint: &rpc_unsafe_endpoint_spec
+                description: RPC server for all the methods, on 127.0.0.1, localhost only. null for none.
+                type: dict
+                options: *rpc_endpoint_options
               paritydb_enable: {description: "Use ParityDB instead of RocksDB.", type: bool}
               db_cache: {description: "Database cache size in MiB. Not set: the binary's default.", type: int}
               in_peers: {description: "Maximum inbound peers. Defaults to 25.", type: int}
@@ -78,7 +108,7 @@ argument_specs:
                 required: true
                 options:
                   public_name: {description: "Node name shown in telemetry. Defaults to the inventory hostname.", type: str}
-                  role: {description: "Role of the parachain node.", type: str, choices: [collator, full, rpc]}
+                  collator: {description: "Run the node as a collator, with the slot-based block builder.", type: bool}
                   chain: {description: "Chain name, e.g. polkadot. The node runs it, unless chainspec is set.", type: str, required: true}
                   chainspec: {description: "Chain spec file URL or path. When set, the node runs it instead of the named chain.", type: str}
                   wasm_runtime: {description: "URL of a WASM runtime to override the on-chain one.", type: str}
@@ -87,11 +117,11 @@ argument_specs:
                   p2p_bind_addr: {description: "Address the p2p port listens on.", type: str}
                   p2p_port: {description: "P2P port.", type: int}
                   p2p_public_port: {description: "P2P port announced to peers. Not set: p2p_port.", type: int}
-                  p2p_ws_port: {description: "P2P websocket port.", type: int}
+                  p2p_ws_port: {description: "P2P websocket port. Not set: none.", type: int}
                   prometheus_port: {description: "Prometheus metrics port.", type: int}
                   prometheus_external_enable: {description: "Expose the metrics on all interfaces.", type: bool}
-                  rpc_port: {description: "RPC port.", type: int}
-                  ws_max_connections: {description: "Maximum number of RPC connections.", type: int}
+                  rpc_safe_endpoint: *rpc_safe_endpoint_spec
+                  rpc_unsafe_endpoint: *rpc_unsafe_endpoint_spec
                   paritydb_enable: {description: "Use ParityDB instead of RocksDB.", type: bool}
                   db_cache: {description: "Database cache size in MiB. Not set: the binary's default.", type: int}
                   in_peers: {description: "Maximum inbound peers. Defaults to 25.", type: int}
@@ -119,6 +149,12 @@ argument_specs:
                 type: list
                 elements: str
                 required: true
+              relay_chain:
+                description: The collator's relay chain part. Collators sharing a host need their own ports.
+                type: dict
+                options:
+                  p2p_port: {description: "P2P port. Not set: 30334.", type: int}
+                  prometheus_port: {description: "Prometheus port. Not set: 9616.", type: int}
               parachain: *parachain_spec
         mutually_exclusive:
           - [relay_chain, parachain_embedded_relay_chain, parachain_remote_relay_chain]

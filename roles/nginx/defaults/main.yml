@@ -37,8 +37,7 @@ nginx_remove_enable: false
 #    domain: "a.r-test-2.parity-lab.parity.io"
 #    ssl_issuer: letsencrypt
 #    params:
-#      rpc_port: 9933
-#      rpc_ws_port: 9944
+#      rpc_port: 9944 # the node's RPC port, for HTTP and WebSocket. Not set: 9944.
 #      no_host_external_port: 8081 # it accepts any host in headers. It's useful for health checks.
 #  - template: site-rpc.j2
 #    domain: "b.r-test-2.parity-lab.parity.io"

@@ -23,14 +23,14 @@
     - _node_mode.parachain is defined
     - _node_mode.parachain.chain == ''
 
-- name: Test | Check correctness of role variables
+- name: Test | Check a validator doesn't run with a collator
   ansible.builtin.fail:
-    msg: A relay chain node whose 'role' setting is 'validator' can't run with a parachain node whose 'role' setting is 'collator'!
+    msg: A relay chain node with 'validator' set can't run with a parachain node with 'collator' set!
   when:
     - _node_mode.relay_chain is defined
     - _node_mode.parachain is defined
-    - _node_mode.relay_chain.role == 'validator'
-    - _node_mode.parachain.role == 'collator'
+    - _node_mode.relay_chain.validator
+    - _node_mode.parachain.collator
 
 - name: Test | Check node_app_name
   ansible.builtin.fail:

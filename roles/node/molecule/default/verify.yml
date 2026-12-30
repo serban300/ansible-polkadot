@@ -14,6 +14,40 @@
       ansible.builtin.assert:
         that: ansible_facts.services['polkadot.service'].state == 'running'
 
+    # The node runs in polkadot.slice, which passes its memory protection on in full, with the resource settings of
+    # group_vars/all.yml applied by the kernel.
+    - name: Read the slice and the resource settings the node runs with
+      ansible.builtin.shell: |
+        set -eu
+        pid=$(systemctl show -p MainPID --value polkadot)
+        cg=/sys/fs/cgroup$(cut -d: -f3 /proc/$pid/cgroup)
+        echo "cgroup=$cg"
+        echo "slice.memory.low=$(cat /sys/fs/cgroup/polkadot.slice/memory.low)"
+        for f in memory.low memory.high memory.max cpu.weight; do echo "$f=$(cat $cg/$f)"; done
+        echo "IOWeight=$(systemctl show -p IOWeight --value polkadot)"
+        echo "oom_score_adj=$(cat /proc/$pid/oom_score_adj)"
+        echo "ManagedOOMPreference=$(systemctl show -p ManagedOOMPreference --value polkadot)"
+      args:
+        executable: /bin/bash
+      register: _resources
+      changed_when: false
+
+    - name: Check the slice and the resource settings
+      ansible.builtin.assert:
+        that: _resources.stdout_lines == _expected
+        fail_msg: "{{ _resources.stdout_lines }}"
+      vars:
+        _expected:
+          - cgroup=/sys/fs/cgroup/polkadot.slice/polkadot.service
+          - slice.memory.low=max
+          - memory.low=67108864
+          - memory.high=6442450944
+          - memory.max=7516192768
+          - cpu.weight=1000
+          - IOWeight=1000
+          - oom_score_adj=-900
+          - ManagedOOMPreference=avoid
+
     - name: Get system_health
       ansible.builtin.uri:
         url: http://127.0.0.1:{{ molecule_rpc_port }}

@@ -9,6 +9,21 @@
   loop:
     - "{{ _node_data_root_path }}"
 
+# Shared by all the nodes of the host. 'MemoryLow=infinity' lets the nodes' 'MemoryLow' take effect: a cgroup's
+# protection is capped by its parent's, and 'system.slice' has none.
+- name: Systemd | Copy the systemd slice of the nodes
+  ansible.builtin.copy:
+    content: |
+      [Unit]
+      Description=Polkadot nodes
+
+      [Slice]
+      MemoryLow=infinity
+    dest: "{{ _node_slice_file }}"
+    owner: root
+    group: root
+    mode: "0644"
+
 - name: Systemd | Copy {{ node_app_name }} systemd unit file
   ansible.builtin.template:
     src: node.service.j2

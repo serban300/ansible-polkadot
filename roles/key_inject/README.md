@@ -69,7 +69,7 @@ equivocation.
 ```bash
 # group_vars/polkadot.yaml
 subkey_path: "https://releases.parity.io/substrate/x86_64-debian:stretch/v3.0.0/subkey/subkey"
-key_inject_relay_chain_rpc_port: 9944
+key_inject_relay_chain_rpc_port: 9945
 key_inject_relay_chain_key_list:
   - scheme: "sr25519"
     type: "gran"

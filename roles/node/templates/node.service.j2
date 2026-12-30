@@ -2,13 +2,33 @@
 Description={{ node_app_name }} Systemd Service
 
 [Service]
+Slice=polkadot.slice
 Restart=always
 RestartSec=90
 EnvironmentFile=/etc/default/polkadot-{{ node_app_name }}
 User={{ node_user }}
 Group={{ node_user }}
+{% if node_memory_low is not none %}
+MemoryLow={{ node_memory_low }}
+{% endif %}
+{% if node_memory_high is not none %}
 MemoryHigh={{ node_memory_high }}
+{% endif %}
+{% if node_memory_max is not none %}
 MemoryMax={{ node_memory_max }}
+{% endif %}
+{% if node_cpu_weight is not none %}
+CPUWeight={{ node_cpu_weight }}
+{% endif %}
+{% if node_io_weight is not none %}
+IOWeight={{ node_io_weight }}
+{% endif %}
+{% if node_oom_score_adjust is not none %}
+OOMScoreAdjust={{ node_oom_score_adjust }}
+{% endif %}
+{% if node_managed_oom_preference != 'none' %}
+ManagedOOMPreference={{ node_managed_oom_preference }}
+{% endif %}
 ExecStart={{ _node_binary_path }}/{{ _node_main_binary_file_name }} \
     $COMMON {% if _node_mode.parachain is defined %}$PC_ARGS -- {% endif %}$RC_ARGS
 

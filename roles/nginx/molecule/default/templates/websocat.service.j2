@@ -2,10 +2,10 @@
 Description=websocat systemd service
 
 [Service]
-ExecStart={{ websocat_binary }} --oneshot -b ws-l:127.0.0.1:9944 tcp:127.0.0.1:9933
+# A node's RPC server: WebSocket (an echo) and plain HTTP (a static file) on the same port. -F last: it takes several
+# values.
+ExecStart={{ websocat_binary }} ws-l:127.0.0.1:9944 mirror: -F /:text/plain:/etc/hostname
 Restart=always
-Wants=netcat.service
-After=netcat.service
 
 [Install]
 WantedBy=multi-user.target

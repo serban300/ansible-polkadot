@@ -20,7 +20,8 @@
     - ansible_facts.services[node_app_name+'.service'] is defined
     - ansible_facts.services[node_app_name+'.service'].state not in ['stopped', 'inactive']
   vars:
-    _node_health_check_url: "http://127.0.0.1:{{ _node_mode.parachain.rpc_port if _node_mode.parachain is defined else _node_mode.relay_chain.rpc_port }}"
+    # The safe RPC endpoint of the main node.
+    _node_health_check_url: "http://127.0.0.1:{{ _node_service_node.rpc_safe_endpoint.port }}"
   block:
     - name: Health check | Run health check
       ansible.builtin.uri:

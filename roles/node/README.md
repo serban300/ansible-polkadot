@@ -2,8 +2,8 @@
 
 The role can deploy a Substrate node.
 
-The relay chain node's `role` setting can be `validator`, `boot`, `full` (default) or `rpc`, and the parachain
-node's `collator`, `rpc` or `full` (default).
+A relay chain node runs as a validator when its `validator` setting is true, and a parachain node as a collator when
+its `collator` setting is true. Otherwise they are full nodes.
  
 The role can work in `check mode` regardless of the current state of the infrastructure.
 Use `--diff --check` CLI parameters to test changes before applying. 
@@ -29,7 +29,7 @@ node_mode:
       chain: westend
       pruning: 1000
     parachain:
-      role: collator
+      collator: true
       chain: asset-hub-westend
 ```
 
@@ -164,13 +164,13 @@ all:
           ansible_host: validator1.company.com
           node_mode__1_host:
             relay_chain:
-              role: validator
+              validator: true
               custom_options: ["--alice"]
         validator2:
           ansible_host: validator2.company.com
           node_mode__1_host:
             relay_chain:
-              role: validator
+              validator: true
               custom_options: ["--bob"]
     rpcs:
       hosts:
@@ -178,7 +178,10 @@ all:
           ansible_host: rpc1.company.com
           node_mode__1_host:
             relay_chain:
-              role: rpc
+              # Public RPC, served through nginx: more clients than the node's default 100.
+              rpc_safe_endpoint:
+                port: 9944
+                max_connections: 1000
     collators:
       vars:
         # Replaces the 'all' group's node_mode: a host runs one mode.
@@ -194,5 +197,5 @@ all:
           node_mode__1_host:
             parachain_embedded_relay_chain:
               parachain:
-                role: collator
+                collator: true
 ```

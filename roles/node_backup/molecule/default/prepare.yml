@@ -32,10 +32,12 @@
               - "--alice"
               - "--bootnodes /ip4/127.0.0.1/tcp/30334/p2p/12D3KooWKvNLq5fFMcQvdZHejhUvRQcSxDpbWFBo1mXh4kGR949r"
               - "--no-hardware-benchmarks"
-              - "--rpc-cors '*'"
             p2p_port: "30333"
             prometheus_port: "9615"
-            rpc_port: "9933"
+            rpc_safe_endpoint:
+              port: 9933
+            # Two nodes on one host: only one could have the default unsafe endpoint.
+            rpc_unsafe_endpoint: null
     - name: Include node bob
       ansible.builtin.include_role:
         name: node
@@ -51,8 +53,10 @@
               - "--bob"
               - "--bootnodes /ip4/127.0.0.1/tcp/30333/p2p/12D3KooWHhB5LqXji1moEvbzCEq7HzJuMvqi5E3BkoceUcQFPX2f"
               - "--no-hardware-benchmarks"
-              - "--rpc-cors '*'"
             p2p_port: "30334"
             prometheus_port: "9616"
-            rpc_port: "9934"
+            rpc_safe_endpoint:
+              port: 9934
+            # Two nodes on one host: only one could have the default unsafe endpoint.
+            rpc_unsafe_endpoint: null
             paritydb_enable: true

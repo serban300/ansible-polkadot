@@ -35,6 +35,7 @@ _node_memory_profiler_binary_file: "{{ _node_binary_path }}/libbytehound.so"
 _node_wasm_runtime_base_path: "{{ _node_user_home_path }}/wasm_runtime/{{ node_app_name }}"
 _node_temp_dir_suffix: polkadot_temp_dir
 _node_unit_file: /etc/systemd/system/{{ node_app_name }}.service
+_node_slice_file: /etc/systemd/system/polkadot.slice
 
 # Official rclone package for the host's architecture. Debian's own package is too old: the restore needs --inplace (v1.63+).
 _node_chain_backup_http_rclone_deb_archs:
@@ -53,8 +54,8 @@ _node_relay_chain_defaults:
   ### Main preferences
   # It's used for telemetry
   public_name: "{{ inventory_hostname }}"
-  # Role of the relay chain node: "validator", "boot", "full" or "rpc".
-  role: full
+  # Run the node as a validator ('--validator').
+  validator: false
   # Chain name, e.g. "polkadot". Required. The node runs it ('--chain'), unless 'chainspec' is set. The role also
   # uses it as the name of the chain in other places.
   chain: ""
@@ -74,18 +75,24 @@ _node_relay_chain_defaults:
   ### Ports and addresses
   ## p2p
   p2p_bind_addr: "0.0.0.0"
+  # P2P port: TCP, and UDP for WebRTC (not on an embedded relay chain).
   p2p_port: "30333"
-  # Port used for the `--public-addr` flag, when 'node_enable_public_ip_detection' is true. Not set: 'p2p_port'.
+  # P2P port announced with the public IP ('--public-addr'). Empty: 'p2p_port'.
   p2p_public_port: ""
-  # It works only for the 'boot' mode!
-  p2p_ws_port: "30334"
+  # P2P websocket port, e.g. "30334" for a bootnode that browser light clients connect to. Empty: none.
+  p2p_ws_port: ""
   ## prometheus
   prometheus_port: "9615"
   # bind prometheus port to 0.0.0.0
   prometheus_external_enable: true
-  ## rpc (api) port configurations
-  rpc_port: "9944"
-  ws_max_connections: "100"
+  ## RPC
+  # RPC servers on 127.0.0.1: a 'port', and optionally 'max_connections' (default 100).
+  # Safe methods, any origin. Proxy it (e.g. the nginx role) to serve other machines. Used by the health check.
+  rpc_safe_endpoint:
+    port: 9944
+  # All methods, e.g. to insert keys (the key_inject role), localhost only: never proxy it. null: none.
+  rpc_unsafe_endpoint:
+    port: 9945
 
   ### Node preferences
   paritydb_enable: false
@@ -140,8 +147,8 @@ _node_parachain_defaults:
   ### Main preferences
   # It's used for telemetry
   public_name: "{{ inventory_hostname }}"
-  # Role of the parachain node: "collator", "full" or "rpc".
-  role: full
+  # Run the node as a collator ('--collator'), with the slot-based block builder ('--authoring=slot-based').
+  collator: false
   # Chain name, e.g. "polkadot". Required. The node runs it ('--chain'), unless 'chainspec' is set. The role also
   # uses it as the name of the chain in other places.
   chain: ""
@@ -161,18 +168,24 @@ _node_parachain_defaults:
   ### Ports and addresses
   ## p2p
   p2p_bind_addr: "0.0.0.0"
+  # P2P port: TCP, and UDP for WebRTC.
   p2p_port: "30343"
-  # Port used for the `--public-addr` flag, when 'node_enable_public_ip_detection' is true. Not set: 'p2p_port'.
+  # P2P port announced with the public IP ('--public-addr'). Empty: 'p2p_port'.
   p2p_public_port: ""
-  # Not used by the role.
-  p2p_ws_port: "30344"
+  # P2P websocket port, e.g. "30344" for a bootnode that browser light clients connect to. Empty: none.
+  p2p_ws_port: ""
   ## prometheus
   prometheus_port: "9625"
   # bind prometheus port to 0.0.0.0
   prometheus_external_enable: true
-  ## rpc (api) port configurations
-  rpc_port: "9954"
-  ws_max_connections: "100"
+  ## RPC
+  # RPC servers on 127.0.0.1: a 'port', and optionally 'max_connections' (default 100).
+  # Safe methods, any origin. Proxy it (e.g. the nginx role) to serve other machines. Used by the health check.
+  rpc_safe_endpoint:
+    port: 9954
+  # All methods, e.g. to insert keys (the key_inject role), localhost only: never proxy it. null: none.
+  rpc_unsafe_endpoint:
+    port: 9955
 
   ### Node preferences
   paritydb_enable: false
@@ -215,6 +228,19 @@ _node_parachain_defaults:
     babe=trace,imonline=trace,slots=trace,sync=trace,consensus=trace,client=trace,forks=trace,txpool=debug,afg=trace,sub-authority-discovery=debug,sc_offchain=trace,runtime=trace,staking=trace,runtime::election-provider=trace
 
 #####################################################################################
+# Remote relay chain
+#####################################################################################
+
+# Defaults of the optional 'relay_chain' of 'parachain_remote_relay_chain': the collator's relay chain part, which
+# reads the relay chain over RPC and never serves WebRTC. Collators sharing a host need their own ports.
+# Keep the keys in sync with the schema of that mode in meta/argument_specs.yml.
+_node_remote_relay_chain_defaults:
+  # P2P port (TCP). Empty: the binary's default, 30334.
+  p2p_port: ""
+  # Prometheus port. Empty: the binary's default, 9616.
+  prometheus_port: ""
+
+#####################################################################################
 # Modes
 #####################################################################################
 
@@ -230,7 +256,7 @@ _node_mode_settings: "{{ _node_mode_config[_node_mode_name] }}"
 # What each mode runs: the release binary, and for each node its settings (the defaults combined with 'node_mode')
 # and its derived paths. The derived paths are a dict of their own: they need values only known at runtime (the home
 # directory, the chain IDs). A node the mode doesn't run has no key: '_node_mode.parachain is defined' tells whether
-# a parachain node runs.
+# a parachain node runs. 'remote_relay_chain' is the remote mode's relay chain part, not a relay chain node.
 # Keep the keys in sync with the modes of the 'merged_node_mode' schema in meta/argument_specs.yml.
 _node_modes:
   relay_chain:
@@ -255,13 +281,16 @@ _node_modes:
   parachain_remote_relay_chain:
     binary: polkadot-parachain
     relay_chain_rpc_urls: "{{ _node_mode_settings.relay_chain_rpc_urls | mandatory }}"
+    remote_relay_chain: "{{ _node_remote_relay_chain_defaults | combine(_node_mode_settings.relay_chain | default({}, true)) }}"
     parachain: "{{ _node_parachain_defaults | combine(_node_mode_settings.parachain) | mandatory }}"
     parachain_derived: *node_parachain_derived
 
 # The mode's entry of '_node_modes': the role reads the nodes' settings and derived values through it.
 _node_mode: "{{ _node_modes[_node_mode_name] }}"
-# The chain of the service: the parachain node's when the mode runs one, the relay chain node's otherwise.
-_node_service_chain: "{{ _node_mode.parachain.chain if _node_mode.parachain is defined else _node_mode.relay_chain.chain }}"
+# The main node of the service: the parachain node when the mode runs one, the relay chain node otherwise.
+_node_service_node: "{{ _node_mode.parachain if _node_mode.parachain is defined else _node_mode.relay_chain }}"
+# The chain of the service: the main node's.
+_node_service_chain: "{{ _node_service_node.chain }}"
 
 # The backup of each node, restored by tasks/800-restore-chain.yml when '_node_restore_list' has it.
 _node_relay_chain_backup:
